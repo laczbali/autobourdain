@@ -6,106 +6,21 @@ itself, with D1 for storage. Web is the current target; the same codebase builds
 for iOS/Android later.
 
 ```
-apps/mobile       Expo app        expo-router, NativeWind, TanStack Query
-apps/api          Worker API      Hono, better-auth, Drizzle -> D1
-packages/shared   shared types
-wrangler.jsonc    the Worker      static assets + API + D1 binding
-design            frames          wireframes + the 2e hi-fi pass, from Claude Design
+apps/mobile         Expo app        expo-router, NativeWind, TanStack Query
+apps/api            Worker API      Hono, better-auth, Drizzle -> D1
+packages/shared     shared types
+wrangler.jsonc      the Worker      static assets + API + D1 binding
+design              frames          wireframes + the 2e hi-fi pass, from Claude Design
+documentation.html  docs            architecture, schema and backlog, as diagrams
 ```
 
 Deployed at <https://autobourdain.blaczko.com>.
 
-## Todo
+## Documentation
 
-Kept current as work lands - finished items are deleted rather than ticked off,
-since git history is the record.
-
-### Next up
-
-Ordered. Each block is expected to land before the next one starts, and the
-blocks after the Today page are deliberately coarse - they get broken down when
-they come up.
-
-**1. Today page - first pass**
-
-Three suggestions from an ask, and nothing else: no previous recommendations,
-no saved recipes, no kitchen stock. Asking again is the refinement.
-Leave out, rather than fake, everything that needs data we do not have:
-"everything at home", recently cooked, repeat counting, stock deduction
-
-Built end to end: each user's own Anthropic key and model under Settings ->
-AI, their likes & dislikes under Settings -> Preferences, and
-`POST /api/suggest` behind the Today page.
-
-- [ ] Set `AI_KEY_ENCRYPTION_KEY` as a secret in the dashboard (see Deploying)
-      before the first deploy that carries this
-- [ ] Try a real ask against a real key - the tests only ever talk to a fake
-      Anthropic
-- [ ] Set `ADMIN_EMAILS` as a secret in the dashboard (see Deploying) before
-      the first deploy that carries roles, then sign out and back in with
-      GitHub to pick up admin
-
-**2. Followup steps**
-
-Each one's rail entry is `disabled` in
-`apps/mobile/src/components/shell/destinations.ts` until it lands.
-
-- [ ] Kitchen item tracking
-- [ ] Recipes
-- [ ] Week planning
-
-### Later
-
-- [ ] Paginate the admin Users list once it outgrows one page - it loads every
-      user at once
-- [ ] The dark palettes' `muted`, `control` and `rule` are derived, not
-      designed - no dark screen was ever drawn. Confirm them against a dark
-      hi-fi pass, or accept them
-- [ ] The `danger` colour is derived in all four palettes - no frame draws an
-      error or a destructive action. Confirm it against a hi-fi pass, or
-      accept it
-- [ ] Recipe photos - every wireframe has a dish image and we have no store for
-      one yet. `imageUrl` is always null for now. Two known routes: the model
-      returns a search phrase and the Worker looks it up on Unsplash or Pexels,
-      or images are generated, which also needs a store
-- [ ] Today, the parts of `2e` left out of the first pass: the Mix / My
-      recipes / New ideas switch, the filters (time limit, from kitchen, no
-      repeats), Or plan ahead, Recently cooked, More from my recipes, and the
-      Lands in / Cancel / Confirm meal row
-- [ ] Meal types are fixed (`MEAL_TYPES` in `apps/mobile/src/lib/suggest.ts`).
-      Make them the user's to edit - the contract already takes any string
-- [ ] Likes & dislikes per meal type, once meal types are the user's - the
-      prompt is built per ask and already knows the meal type
-- [ ] Rate limit asks per user. Workers AI asks are billed to the app's
-      Cloudflare account, so for pro and admin it is about cost; own-key asks
-      only need protecting from runaway clients. Cloudflare's rate-limit
-      binding only counts over 10s or 60s, so a daily cap needs a D1 counter
-- [ ] A procedure for rotating `AI_KEY_ENCRYPTION_KEY`. The stored format is
-      versioned (`v1.`) to allow it, but nothing reads a second secret yet
-- [ ] Another AI provider: an adapter in `apps/api/src/ai/`, an entry in
-      `ADAPTERS` and in `AI_PROVIDERS`
-- [ ] Receipt scanning into the kitchen list
-- [ ] Drag a saved recipe onto a day on the week board
-- [ ] Narrow-screen nav shape is undecided - sidebar vs bottom tabs. Decide
-      before the app matters on a phone
-- [ ] The shell's contents diverge from `2e` on purpose: the right of the top
-      bar is empty where `2e` puts the household, no "kitchen covers" box in
-      the rail, shorter labels, and Shopping list folded into Kitchen rather
-      than being a sixth destination. The treatment follows `2e`; only what is
-      in it differs. Revisit once there is data behind any of it
-- [ ] Settings adds a second 186px rail beside the shell's, so the content
-      column starts 372px in. Settle it with the narrow-screen nav shape
-- [ ] `Shell` in `app/(shell)/_layout.tsx` opts out of React Compiler with
-      `'use no memo'` - without it the memoised subtree swallows every
-      navigation. Drop the directive when expo-router's headless tabs survive
-      the compiler
-- [ ] On Windows the dev server corrupts `.expo/types/router.d.ts` for any file
-      created outside `src/app` while it runs - expo-router's watch handler
-      tests a backslash path against `'../'`. Restart it before trusting
-      `npm run typecheck`
-- [ ] EAS build configuration for iOS/Android
-- [ ] Set `EXPO_PUBLIC_API_URL` to the deployed origin for native builds - they
-      have no `window.location` to fall back to
+Open [`documentation.html`](documentation.html) in a browser. It has
+interactive diagrams of the architecture and the database schema, and the
+backlog under **Planned**.
 
 ## Design
 
@@ -174,9 +89,9 @@ Put a random value in `BETTER_AUTH_SECRET` and in `AI_KEY_ENCRYPTION_KEY`
 (`openssl rand -base64 32` for each). `.dev.vars` is gitignored.
 
 To get Settings -> Admin locally, either put your GitHub email in
-`ADMIN_EMAILS` and sign in with GitHub (which needs `GITHUB_CLIENT_ID` and
-`GITHUB_CLIENT_SECRET` in `.dev.vars`), or promote yourself in the local
-database:
+`ADMIN_EMAILS` and sign in with GitHub (which needs `GITHUB_CLIENT_SECRET` in
+`.dev.vars` - the client id comes from `wrangler.jsonc`), or promote yourself
+in the local database:
 
 ```bash
 npx wrangler d1 execute autobourdain --local --command "UPDATE user SET role = 'admin' WHERE email = 'you@example.com'"
@@ -348,8 +263,8 @@ origin, no fast refresh.
 
 ## Database changes
 
-The schema, its diagram and the workflow for changing it are documented in
-[`apps/api/src/db/schema.md`](apps/api/src/db/schema.md).
+The schema, its diagram and the workflow for changing it are in the
+**Database** tab of [`documentation.html`](documentation.html).
 
 ## Deploying (Cloudflare dashboard, connected to Git)
 
@@ -373,7 +288,8 @@ merging `develop` into it when a deploy is wanted.
    - `BETTER_AUTH_SECRET` — a fresh random value, not the dev one
    - `TURNSTILE_SECRET_KEY` — from the Turnstile widget. Required: email
      sign-in and sign-up fail closed without it
-   - `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, if using GitHub sign-in
+   - `GITHUB_CLIENT_SECRET`, if using GitHub sign-in. The client id is public
+     and is a var in `wrangler.jsonc`, not a secret
    - `AI_KEY_ENCRYPTION_KEY` - `openssl rand -base64 32`. Required: storing
      or using an AI key fails without it. Keep a copy somewhere safe - losing
      it makes every stored key unreadable, and every user has to enter theirs

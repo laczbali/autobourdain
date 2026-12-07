@@ -1,0 +1,3656 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>autobourdain - documentation</title>
+
+    <!--
+      Contributor documentation: architecture, database schema and the backlog.
+      Open it straight from disk. It loads React, React Flow and the fonts from a
+      CDN, so it needs a network connection but no build step.
+
+      Keeping it current means editing the CONTENT section of the script below,
+      not the rendering code. CLAUDE.md says which changes have to update it.
+    -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@xyflow/react@12.12.1/dist/style.css"
+    />
+
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@19.3.1",
+          "react-dom/client": "https://esm.sh/react-dom@19.3.1/client?deps=react@19.3.1",
+          "@xyflow/react": "https://esm.sh/@xyflow/react@12.12.1?deps=react@19.3.1,react-dom@19.3.1",
+          "htm": "https://esm.sh/htm@3.1.1"
+        }
+      }
+    </script>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--canvas);
+        color: var(--text);
+        font:
+          13px/1.5 'DM Sans',
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+      }
+      code {
+        font-family: 'DM Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+        background: var(--inset);
+        border-radius: 4px;
+        padding: 1px 5px;
+        overflow-wrap: anywhere;
+      }
+      a code {
+        color: var(--accent);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .eyebrow {
+        font-size: 11px;
+        line-height: 1.2;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      /* ---- Frame ---- */
+
+      .app {
+        display: grid;
+        grid-template-rows: 56px 1fr;
+        height: 100%;
+      }
+      .masthead {
+        display: flex;
+        align-items: stretch;
+        gap: 36px;
+        padding: 0 24px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        align-self: center;
+      }
+      .wordmark {
+        font-family: Newsreader, serif;
+        font-size: 24px;
+        line-height: 1;
+      }
+      .brand .sub {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .tabs {
+        display: flex;
+        gap: 26px;
+      }
+      .tabs button,
+      .seg button,
+      .textbtn {
+        all: unset;
+        cursor: pointer;
+        font-weight: 500;
+        color: var(--secondary);
+      }
+      .tabs button {
+        display: flex;
+        align-items: center;
+        font-size: 13px;
+        padding-top: 2px;
+        border-bottom: 2px solid transparent;
+      }
+      .tabs button:hover,
+      .seg button:hover,
+      .textbtn:hover {
+        color: var(--text);
+      }
+      .tabs button[aria-selected='true'] {
+        color: var(--text);
+        border-bottom-color: var(--accent);
+      }
+      .tools {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        font-size: 12.5px;
+      }
+      .tools a {
+        color: var(--secondary);
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .tools a:hover {
+        color: var(--text);
+      }
+      .main {
+        position: relative;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .stage {
+        position: absolute;
+        inset: 0;
+      }
+      .stage-btn {
+        all: unset;
+        cursor: pointer;
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        z-index: 5;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        background: var(--raised);
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+        padding: 7px 14px;
+        box-shadow: var(--shadow);
+      }
+      .stage-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* ---- Details panel ---- */
+
+      /* A drawer over the right edge of the diagram, so the diagram keeps the
+         full width of a narrow editor pane. */
+      .panel {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        bottom: 12px;
+        z-index: 10;
+        width: min(420px, calc(100% - 24px));
+        overflow-y: auto;
+        padding: 0 22px 32px;
+        background: var(--raised);
+        border: 1px solid var(--hairline);
+        border-top: 3px solid var(--k, var(--accent));
+        border-radius: 12px;
+        box-shadow: var(--shadow-lg);
+        animation: drawer-in 0.2s ease-out;
+      }
+      @keyframes drawer-in {
+        from {
+          opacity: 0;
+          transform: translateX(16px);
+        }
+      }
+      .panel-bar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 -22px;
+        padding: 14px 22px 8px;
+        background: var(--raised);
+      }
+      .panel-bar .eyebrow {
+        color: var(--k, var(--muted));
+        font-weight: 500;
+      }
+      .panel-bar .textbtn {
+        font-size: 12.5px;
+      }
+      .panel h2 {
+        font-family: Newsreader, serif;
+        font-weight: 400;
+        font-size: 24px;
+        line-height: 1.15;
+        margin: 2px 0 8px;
+      }
+      .lede {
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--secondary);
+        margin: 0;
+      }
+      .panel section {
+        border-top: 1px solid var(--hairline);
+        margin-top: 18px;
+        padding-top: 14px;
+      }
+      .panel h3 {
+        font-size: 11px;
+        line-height: 1.2;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--secondary);
+        font-weight: 500;
+        margin: 0 0 10px;
+      }
+      .prose p {
+        margin: 0 0 10px;
+      }
+      .prose p:last-child {
+        margin-bottom: 0;
+      }
+      .prose ul,
+      .prose ol,
+      ul.list,
+      ol.list {
+        margin: 0;
+        padding-left: 18px;
+      }
+      .prose li,
+      .list li {
+        margin: 0 0 8px;
+      }
+      ul.where {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ul.where li {
+        padding: 6px 0;
+        border-top: 1px solid var(--rule);
+      }
+      ul.where li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      table.grid {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      table.grid th {
+        text-align: left;
+        font-weight: 500;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 0 8px 6px 0;
+      }
+      table.grid td {
+        vertical-align: top;
+        padding: 6px 8px 6px 0;
+        border-top: 1px solid var(--rule);
+      }
+      table.grid td.nowrap {
+        white-space: nowrap;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* Flow steps and column lists in the panel */
+      ol.steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      ol.steps li {
+        counter-increment: step;
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 8px;
+        padding: 8px 0 8px 10px;
+        border-top: 1px solid var(--rule);
+        cursor: default;
+      }
+      ol.steps li::before {
+        content: counter(step);
+        font-family: Newsreader, serif;
+        font-size: 18px;
+        line-height: 1.1;
+        color: var(--accent);
+      }
+      ol.steps li.on {
+        box-shadow: inset 3px 0 0 var(--accent);
+        background: var(--raised);
+      }
+      .flows {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .flows li {
+        border-top: 1px solid var(--rule);
+      }
+      .flows button {
+        all: unset;
+        cursor: pointer;
+        display: block;
+        width: 100%;
+        padding: 8px 0;
+      }
+      .flows button:hover .ft {
+        color: var(--accent);
+      }
+      .flows .ft {
+        font-weight: 500;
+      }
+      .flows .fd {
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      .cols {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .cols li {
+        padding: 9px 0 9px 10px;
+        border-top: 1px solid var(--rule);
+        cursor: pointer;
+      }
+      .cols li:hover {
+        background: var(--raised);
+      }
+      .cols li.on {
+        box-shadow: inset 3px 0 0 var(--accent);
+        background: var(--raised);
+      }
+      .cols .cn {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+      }
+      .cols .cn b {
+        font-family: 'DM Mono', monospace;
+        font-weight: 500;
+        font-size: 12.5px;
+      }
+      .cols .meta {
+        color: var(--muted);
+        font-size: 11.5px;
+        font-family: 'DM Mono', monospace;
+      }
+      .cols .cm {
+        color: var(--secondary);
+        font-size: 12px;
+        margin-top: 2px;
+      }
+      .mark {
+        font:
+          500 10px/1 'DM Mono',
+          monospace;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+      .mark.pk {
+        color: var(--accent);
+      }
+      .marks {
+        display: inline-flex;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .planned-list a {
+        color: var(--text);
+        text-decoration: none;
+      }
+      .planned-list a:hover {
+        color: var(--accent);
+      }
+
+      /* ---- Diagram chrome ---- */
+
+      .react-flow {
+        --xy-background-color: var(--canvas);
+        --xy-edge-label-background-color: var(--canvas);
+        --xy-edge-label-color: var(--secondary);
+        --xy-controls-button-background-color: var(--canvas);
+        --xy-controls-button-background-color-hover: var(--raised);
+        --xy-controls-button-color: var(--secondary);
+        --xy-controls-button-color-hover: var(--text);
+        --xy-controls-button-border-color: var(--hairline);
+        --xy-controls-box-shadow: none;
+        --xy-attribution-background-color: transparent;
+      }
+      .react-flow__controls {
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .react-flow__minimap {
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .react-flow__attribution a {
+        color: var(--muted);
+      }
+      .react-flow__handle {
+        opacity: 0;
+        pointer-events: none;
+        width: 1px;
+        height: 1px;
+        min-width: 0;
+        min-height: 0;
+        border: 0;
+      }
+      .react-flow__edge-textbg {
+        fill: var(--canvas);
+      }
+      .toolbar {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        box-shadow: var(--shadow);
+        background: var(--canvas);
+        border: 1px solid var(--hairline);
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-size: 12.5px;
+      }
+      .tb-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 22px;
+      }
+      .toolbar .eyebrow {
+        margin-right: 2px;
+      }
+      .key {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .swatch {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        background: var(--kf);
+        border: 1px solid var(--k);
+      }
+      .seg {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .seg button {
+        padding: 2px 0;
+        border-bottom: 2px solid transparent;
+      }
+      .seg button.on {
+        color: var(--text);
+        border-bottom-color: var(--accent);
+      }
+      select.pick {
+        appearance: none;
+        font: inherit;
+        color: var(--text);
+        background-color: var(--canvas);
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--secondary) 50%),
+          linear-gradient(135deg, var(--secondary) 50%, transparent 50%);
+        background-position:
+          calc(100% - 15px) 52%,
+          calc(100% - 10px) 52%;
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+        border: 1px solid var(--control);
+        border-radius: 6px;
+        padding: 4px 28px 4px 10px;
+        cursor: pointer;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        color: var(--secondary);
+        font-size: 11.5px;
+      }
+
+      /* ---- Architecture nodes ---- */
+
+      .anode {
+        width: 220px;
+        height: 100px;
+        overflow: hidden;
+        background: var(--kf);
+        border: 1px solid var(--kl);
+        border-top: 3px solid var(--k);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        padding: 11px 14px 12px;
+        cursor: pointer;
+        transition:
+          opacity 0.2s,
+          box-shadow 0.2s,
+          border-color 0.2s;
+      }
+      .anode.dashed {
+        border-style: dashed;
+        border-top-style: solid;
+      }
+      .anode .eyebrow,
+      .tnode .eyebrow {
+        color: var(--k);
+        font-weight: 500;
+      }
+      .anode .t {
+        font-family: Newsreader, serif;
+        font-size: 17px;
+        line-height: 1.2;
+        margin-top: 3px;
+      }
+      .anode .s {
+        color: var(--secondary);
+        font-size: 12px;
+        line-height: 1.3;
+        margin-top: 4px;
+      }
+      .anode.lit {
+        border-color: var(--k);
+      }
+      .anode.sel,
+      .tnode.sel {
+        border-color: var(--k);
+        box-shadow:
+          0 0 0 2px var(--k),
+          var(--shadow-lg);
+      }
+      .anode.dim,
+      .tnode.dim {
+        opacity: 0.3;
+      }
+      .zone {
+        width: 100%;
+        height: 100%;
+        background: var(--kz);
+        border: 1px solid var(--kzl);
+        border-radius: 14px;
+        position: relative;
+        cursor: pointer;
+      }
+      .zone.dashed {
+        border-style: dashed;
+      }
+      .zone .zl {
+        position: absolute;
+        top: 12px;
+        left: 16px;
+        right: 16px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--k);
+        font-weight: 500;
+      }
+      .zone.sel {
+        border-color: var(--k);
+      }
+
+      /* ---- Table nodes ---- */
+
+      .tnode {
+        width: 280px;
+        background: var(--kf);
+        border: 1px solid var(--kl);
+        border-top: 3px solid var(--k);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition:
+          opacity 0.2s,
+          box-shadow 0.2s;
+      }
+      .tnode .th {
+        padding: 10px 14px 9px;
+        border-bottom: 1px solid var(--kl);
+      }
+      .tnode .tt {
+        font-family: Newsreader, serif;
+        font-size: 17px;
+        line-height: 1.2;
+        margin-top: 3px;
+      }
+      .trow {
+        position: relative;
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        align-items: center;
+        height: 24px;
+        padding: 0 12px 0 14px;
+        border-top: 1px solid var(--kr);
+      }
+      .trow:first-of-type {
+        border-top: 0;
+      }
+      .trow:last-child {
+        border-radius: 0 0 8px 8px;
+      }
+      .trow:hover {
+        background: var(--kr);
+      }
+      .trow .n {
+        font-family: 'DM Mono', monospace;
+        font-size: 11.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .trow.null .n {
+        color: var(--secondary);
+      }
+      .trow .ty {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        color: var(--muted);
+        padding-left: 8px;
+      }
+      .trow.rel {
+        background: var(--kr);
+      }
+      .trow.sel {
+        background: var(--kr);
+        box-shadow: inset 3px 0 0 var(--accent);
+      }
+
+      /* ---- Planned board ---- */
+
+      .planned {
+        overflow-y: auto;
+        height: 100%;
+      }
+      .board {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 32px 32px 72px;
+      }
+      .board-head {
+        max-width: 720px;
+        margin-bottom: 28px;
+      }
+      .board-head h1 {
+        font-family: Newsreader, serif;
+        font-weight: 400;
+        font-size: 28px;
+        line-height: 1.1;
+        margin: 0 0 8px;
+      }
+      .board-head p {
+        color: var(--secondary);
+        font-size: 15px;
+        line-height: 1.45;
+        margin: 0;
+      }
+      .board-cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 40px;
+      }
+      .board-cols h2 {
+        font-family: Newsreader, serif;
+        font-weight: 400;
+        font-size: 22px;
+        line-height: 1.15;
+        margin: 0 0 6px;
+      }
+      .col-note {
+        color: var(--secondary);
+        margin: 0 0 8px;
+      }
+      .block {
+        border-top: 1px solid var(--hairline);
+        margin-top: 18px;
+        padding-top: 14px;
+      }
+      .block-head {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .block-head .num {
+        font-family: Newsreader, serif;
+        font-size: 20px;
+        line-height: 1;
+        color: var(--accent);
+      }
+      .block-head h3 {
+        font-family: Newsreader, serif;
+        font-weight: 400;
+        font-size: 17px;
+        line-height: 1.2;
+        margin: 0;
+      }
+      .block-body {
+        color: var(--secondary);
+        margin: 8px 0 4px;
+      }
+      .block-body p {
+        margin: 0 0 8px;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 14px minmax(0, 1fr);
+        gap: 12px;
+        padding: 12px 10px 12px 0;
+        border-top: 1px solid var(--rule);
+        transition: background 0.2s;
+      }
+      .item .box {
+        width: 12px;
+        height: 12px;
+        border: 1px solid var(--control);
+        border-radius: 3px;
+        margin-top: 4px;
+      }
+      .item.hit {
+        background: var(--raised);
+        box-shadow: inset 3px 0 0 var(--accent);
+        padding-left: 12px;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        line-height: 1.6;
+        color: var(--text);
+        background: var(--kf);
+        border: 1px solid var(--kl);
+        border-radius: 999px;
+        padding: 0 9px 0 7px;
+        text-decoration: none;
+      }
+      .tag::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--k);
+      }
+      .tag:hover {
+        border-color: var(--k);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>This page needs JavaScript.</noscript>
+
+    <script type="module">
+      import {
+        createContext,
+        createElement,
+        Fragment,
+        useCallback,
+        useContext,
+        useEffect,
+        useMemo,
+        useRef,
+        useState,
+      } from 'react';
+      import { createRoot } from 'react-dom/client';
+      import {
+        Background,
+        Controls,
+        Handle,
+        MarkerType,
+        Panel,
+        Position,
+        ReactFlow,
+        ReactFlowProvider,
+        useNodesInitialized,
+        useNodesState,
+        useReactFlow,
+      } from '@xyflow/react';
+      import htm from 'htm';
+
+      // Named `h` rather than the usual `html`, so Prettier does not try to format
+      // the templates as HTML.
+      const h = htm.bind(createElement);
+
+      // =====================================================================
+      // CONTENT
+      //
+      // Everything the page says lives in this section. Positions are absolute
+      // canvas coordinates, even for nodes inside a zone. HTML strings are
+      // rendered as-is.
+      // =====================================================================
+
+      const REPO = 'https://github.com/laczbali/autobourdain';
+
+      /** Cocoa plum, from apps/mobile/src/theme/palettes.ts. */
+      const PALETTES = {
+        light: {
+          canvas: '#faf4f0',
+          raised: '#f3e9e3',
+          inset: '#ece0d9',
+          hairline: '#ded0c8',
+          rule: '#e7dad3',
+          control: '#cbb9af',
+          accent: '#bd5227',
+          text: '#2a1d20',
+          secondary: '#6f5b53',
+          muted: '#80695f',
+        },
+        dark: {
+          canvas: '#1a1316',
+          raised: '#1e1519',
+          inset: '#241a1e',
+          hairline: '#362a2f',
+          rule: '#2c2126',
+          control: '#46373c',
+          accent: '#e07a52',
+          text: '#f5e9e4',
+          secondary: '#b09a93',
+          muted: '#8f7c78',
+        },
+      };
+
+      /**
+       * One hue per kind of box, so the kinds tell apart at a glance. Fills,
+       * borders and zone tints are mixed from these and the canvas.
+       */
+      const KINDS = {
+        client: { label: 'Clients', light: '#3a6ea8', dark: '#84aad8' },
+        worker: { label: 'Worker code', light: '#8a4a90', dark: '#c995cd' },
+        cloudflare: { label: 'Cloudflare', light: '#a0660f', dark: '#dfaa58' },
+        outside: { label: 'Outside services', light: '#3b7a49', dark: '#8cbd94' },
+        dev: { label: 'Repo and your machine', light: '#5a6777', dark: '#a0abb8' },
+        auth: { label: 'better-auth tables', light: '#2a7a80', dark: '#70bcc1' },
+        app: { label: 'Application tables', light: '#8a4a90', dark: '#c995cd' },
+      };
+
+      // ---- Architecture -----------------------------------------------------
+
+      /**
+       * Nodes and zones. `kind` picks the colour, from KINDS. A zone is a box that holds other nodes, which name it as
+       * `parent`. Zones come before their children. `local` overrides fields in
+       * Local mode, and `modes` limits a node to one mode.
+       */
+      const ARCH_NODES = [
+        {
+          id: 'clients',
+          kind: 'client',
+          zone: true,
+          x: 0,
+          y: 160,
+          w: 260,
+          h: 300,
+          eyebrow: 'Zone',
+          title: 'Clients',
+          summary: 'The one Expo codebase, running as a web app and as a native app.',
+          what: `<p>Both clients are built from <code>apps/mobile</code>. Web is the current target. The same code builds for iOS and Android later.</p>`,
+          where: [{ p: 'apps/mobile/' }],
+          change: [],
+        },
+        {
+          id: 'cloudflare',
+          kind: 'cloudflare',
+          zone: true,
+          x: 320,
+          y: 0,
+          w: 870,
+          h: 840,
+          eyebrow: 'Zone',
+          title: 'Cloudflare',
+          summary: 'One account holds the Worker, the database, Workers AI and Turnstile.',
+          what: `<p>Cloudflare is configured by hand in the dashboard. Two things are not: bindings and plain vars live in <code>wrangler.jsonc</code>, and migrations run from the CLI.</p>`,
+          where: [{ p: 'wrangler.jsonc' }, { dash: 'Workers &amp; Pages, D1, Turnstile' }],
+          change: [
+            `Give dashboard steps, not <code>wrangler</code> commands, for databases, secrets, the Git connection and domains.`,
+            `Bindings and vars go in <code>wrangler.jsonc</code>, never the dashboard: <code>wrangler deploy</code> overwrites dashboard-set values on every deploy. Secrets are kept, so secrets go in the dashboard.`,
+          ],
+          local: {
+            title: 'Cloudflare runtime',
+            summary:
+              "<code>wrangler dev</code> runs the Worker on this machine in workerd, Cloudflare's runtime.",
+            eyebrow: 'Zone (local)',
+          },
+        },
+        {
+          id: 'worker',
+          kind: 'worker',
+          parent: 'cloudflare',
+          zone: true,
+          x: 620,
+          y: 40,
+          w: 260,
+          h: 700,
+          eyebrow: 'Worker',
+          title: 'Worker: autobourdain',
+          summary: 'One Worker serves the web build and the API.',
+          what: `<p>The entry point is <code>apps/api/src/index.ts</code>. The Worker runs with <code>compatibility_date</code> 2026-08-01 and the <code>nodejs_compat</code> flag.</p><p>Bindings: <code>ASSETS</code> (the web build), <code>DB</code> (D1) and <code>AI</code> (Workers AI).</p>`,
+          where: [{ p: 'wrangler.jsonc' }, { p: 'apps/api/src/index.ts' }],
+          change: [
+            `After changing bindings or vars in <code>wrangler.jsonc</code>, run <code>npm run cf-typegen</code>. It rewrites <code>worker-configuration.d.ts</code>.`,
+            `Bindings only exist per request. Build anything that needs one, such as the auth instance, inside the request.`,
+          ],
+          local: { summary: 'Served by <code>wrangler dev</code> on localhost:8787.' },
+        },
+        {
+          id: 'github',
+          kind: 'dev',
+          zone: true,
+          x: 0,
+          y: 680,
+          w: 260,
+          h: 280,
+          eyebrow: 'Zone',
+          title: 'GitHub repo',
+          summary: 'The repository. Cloudflare deploys from it.',
+          what: `<p>Two long-lived branches. <code>develop</code> is where work happens. <code>release</code> is what Cloudflare builds, and it only moves by merging <code>develop</code> into it.</p>`,
+          where: [{ url: REPO, label: 'github.com/laczbali/autobourdain' }],
+          change: [`Never commit to <code>release</code> directly.`],
+        },
+        {
+          id: 'outside',
+          kind: 'outside',
+          zone: true,
+          dashed: true,
+          x: 1220,
+          y: -80,
+          w: 260,
+          h: 860,
+          eyebrow: 'Zone',
+          title: 'Outside services',
+          summary: 'Services the Worker calls that are not ours and not Cloudflare.',
+          what: `<p>GitHub for sign-in, and Anthropic for suggestions on the user's own key.</p>`,
+          where: [],
+          change: [],
+        },
+
+        {
+          id: 'web',
+          kind: 'client',
+          parent: 'clients',
+          x: 20,
+          y: 200,
+          eyebrow: 'Client',
+          title: 'Web app',
+          summary: 'The Expo web export, in a browser.',
+          what: `<p>The Expo app in <code>apps/mobile</code>, exported as a single-page app (<code>output: 'single'</code>). It uses expo-router for routes, NativeWind for styling and TanStack Query for API calls.</p><p>In production the same Worker serves it and the API, so calls are same-origin and the session is a cookie.</p>`,
+          where: [
+            { p: 'apps/mobile/src/app/', note: 'routes' },
+            { p: 'apps/mobile/src/lib/api.ts' },
+            { p: 'apps/mobile/src/lib/config.ts', note: 'where the API is' },
+            { p: 'apps/mobile/src/theme/tokens.ts', note: 'colour tokens, type scale' },
+            { p: 'apps/mobile/.env.production', note: 'Turnstile site key for the bundle' },
+          ],
+          change: [
+            `A new screen is a file under <code>apps/mobile/src/app</code>. Its content comes from the wireframes in <code>design/</code>, its look from the <code>2e</code> hi-fi pass.`,
+            `A new rail destination is a file under <code>app/(shell)</code> plus a line in <code>components/shell/destinations.ts</code>.`,
+            `Colours only through the semantic tokens (<code>bg-canvas</code>, <code>text-secondary</code>). No hex, no <code>neutral-*</code>, no <code>dark:</code>.`,
+            `Keep code cross-platform: guard <code>window</code> and <code>document</code> with <code>Platform.OS === 'web'</code>.`,
+          ],
+          local: {
+            what: `<p>In development Metro serves the app on localhost:8081 with fast refresh. The app calls the API on port 8787 of the same host.</p><p>That is cross-origin, so the Worker's CORS allows the origins in <code>TRUSTED_ORIGINS</code>.</p>`,
+          },
+        },
+        {
+          id: 'native',
+          kind: 'client',
+          parent: 'clients',
+          x: 20,
+          y: 330,
+          eyebrow: 'Client',
+          title: 'Native app',
+          summary: 'iOS and Android, through Expo Go for now.',
+          what: `<p>The same codebase as the web app. It runs in Expo Go today. Store builds need EAS, which is on the backlog.</p><p>The session lives in SecureStore through better-auth's Expo plugin, and travels as an <code>Authorization</code> header. There is no DOM for the Turnstile widget, so the app loads <code>/api/turnstile</code> in a WebView and reads the token back over the bridge.</p>`,
+          where: [
+            { p: 'apps/mobile/src/lib/auth-client.ts' },
+            { p: 'apps/mobile/src/lib/config.ts' },
+            { p: 'apps/api/src/turnstile-page.ts', note: 'the WebView page' },
+          ],
+          change: [
+            `A release build needs <code>EXPO_PUBLIC_API_URL</code> set to the deployed origin. It has no dev server or <code>window.location</code> to derive it from.`,
+            `Deep links use the <code>autobourdain://</code> scheme, which is already in <code>trustedOrigins</code>.`,
+          ],
+          local: {
+            what: `<p>The app reaches the API on port 8787 of the host it loaded its bundle from, which is this machine's LAN address. Start the Worker with <code>npm run dev:api -- --ip 0.0.0.0</code> so the phone can reach it.</p><p>Expo Go returns deep links to <code>exp://</code>, which better-auth trusts in development only.</p>`,
+          },
+        },
+        {
+          id: 'metro',
+          kind: 'dev',
+          modes: ['local'],
+          x: -300,
+          y: 200,
+          eyebrow: 'This machine',
+          title: 'Expo dev server',
+          summary: 'Metro on localhost:8081, started by <code>npm run dev</code>.',
+          what: `<p>Serves the app bundle with fast refresh. Production has no equivalent: <code>npm run build</code> exports the web app once into <code>apps/mobile/dist</code>.</p>`,
+          where: [{ p: 'apps/mobile/package.json' }],
+          change: [
+            `Use <code>npm run dev</code> from the repo root, together with <code>npm run dev:api</code>.`,
+          ],
+        },
+        {
+          id: 'shared',
+          kind: 'dev',
+          dashed: true,
+          x: 20,
+          y: 520,
+          eyebrow: 'Code',
+          title: 'packages/shared',
+          summary: 'Types and Zod schemas both sides import.',
+          what: `<p>The contract between app and API: request and response types, Zod schemas, <code>ROLES</code>, <code>AI_PROVIDERS</code>, the preference keys and their defaults, and the API error codes.</p><p>It is code, not a running service. The dashed lines mean "imported by".</p>`,
+          where: [{ p: 'packages/shared/src/' }],
+          change: [
+            `Change a contract here first, then both sides. <code>npm run typecheck</code> catches whichever side is out of step.`,
+          ],
+        },
+        {
+          id: 'devbox',
+          kind: 'dev',
+          x: -300,
+          y: 840,
+          eyebrow: 'This machine',
+          title: 'Your machine',
+          summary: 'git, the npm scripts and the wrangler CLI.',
+          extra: 'commands',
+          what: `<p>Where every change starts. Two Cloudflare-side jobs run from here: remote migrations, and the merge into <code>release</code> that deploys.</p>`,
+          where: [
+            { p: 'package.json' },
+            { p: 'CLAUDE.md' },
+            { p: 'README.md', note: 'first-time setup' },
+          ],
+          change: [
+            `npm workspaces: install from the repo root, never from inside a workspace.`,
+            `Run <code>npx wrangler login</code> once. Remote migrations and Workers AI in dev need it.`,
+            `Copy <code>.dev.vars.example</code> to <code>.dev.vars</code> for local secrets.`,
+          ],
+        },
+        {
+          id: 'release',
+          kind: 'dev',
+          parent: 'github',
+          x: 20,
+          y: 720,
+          eyebrow: 'Branch',
+          title: 'release',
+          summary: 'What Cloudflare deploys.',
+          what: `<p>Moves only by merging <code>develop</code> into it, and only when a deploy is asked for. Nobody commits to it directly.</p>`,
+          where: [{ url: REPO + '/tree/release', label: 'release on GitHub' }],
+          change: [`See the Deploy flow for the checks that come first.`],
+        },
+        {
+          id: 'develop',
+          kind: 'dev',
+          parent: 'github',
+          x: 20,
+          y: 840,
+          eyebrow: 'Branch',
+          title: 'develop',
+          summary: 'The working branch.',
+          what: `<p>All work happens here. Pushing it deploys nothing.</p>`,
+          where: [{ url: REPO + '/tree/develop', label: 'develop on GitHub' }],
+          change: [
+            `Commit messages are very brief, with detail as short bullets in the description.`,
+          ],
+        },
+
+        {
+          id: 'domain',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          modes: ['prod'],
+          x: 350,
+          y: 200,
+          eyebrow: 'Cloudflare',
+          title: 'Custom domain',
+          summary: 'autobourdain.blaczko.com',
+          what: `<p>The public origin. Every request lands on the one Worker.</p><p><code>BETTER_AUTH_URL</code> in <code>wrangler.jsonc</code> names this origin, and the GitHub OAuth app's callback is <code>https://autobourdain.blaczko.com/api/auth/callback/github</code>.</p>`,
+          where: [
+            {
+              dash: 'Workers &amp; Pages &gt; autobourdain &gt; Settings &gt; Domains &amp; Routes',
+            },
+            { p: 'wrangler.jsonc', note: 'BETTER_AUTH_URL' },
+          ],
+          change: [
+            `Moving to another domain touches four places: the dashboard, <code>BETTER_AUTH_URL</code>, the GitHub OAuth callback URL and the Turnstile widget's hostnames.`,
+          ],
+        },
+        {
+          id: 'wranglerdev',
+          kind: 'dev',
+          parent: 'cloudflare',
+          modes: ['local'],
+          x: 350,
+          y: 200,
+          eyebrow: 'This machine',
+          title: 'wrangler dev',
+          summary: 'localhost:8787, started by <code>npm run dev:api</code>.',
+          what: `<p>Runs the Worker locally with the same <code>wrangler.jsonc</code>. <code>.dev.vars</code> supplies secrets and overrides some vars: it blanks <code>BETTER_AUTH_URL</code>, so auth uses the request's own origin, and swaps in Turnstile test keys.</p><p><code>npm run preview</code> builds the web export and serves it from here too, which is what production looks like: one origin, no fast refresh.</p>`,
+          where: [{ p: 'wrangler.jsonc' }, { p: '.dev.vars.example' }],
+          change: [
+            `For a phone on the network, listen on every interface: <code>npm run dev:api -- --ip 0.0.0.0</code>.`,
+          ],
+        },
+        {
+          id: 'builds',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          modes: ['prod'],
+          x: 350,
+          y: 720,
+          eyebrow: 'Cloudflare',
+          title: 'Workers Builds',
+          summary: 'Builds and deploys <code>release</code> on every push.',
+          what: `<p>The dashboard's Git connection. Production branch <code>release</code>, root <code>/</code>, build command <code>npm run build</code>, deploy command <code>npx wrangler deploy</code>.</p><p>Pushing <code>develop</code> deploys nothing.</p>`,
+          where: [{ dash: 'Workers &amp; Pages &gt; autobourdain &gt; Settings &gt; Build' }],
+          change: [
+            `Deploy only when asked, after the checks in <code>CLAUDE.md</code>. Pick the Deploy flow above to see them in order.`,
+          ],
+        },
+        {
+          id: 'assets',
+          kind: 'worker',
+          parent: 'worker',
+          x: 640,
+          y: 90,
+          eyebrow: 'Worker',
+          title: 'Static assets',
+          summary: '<code>apps/mobile/dist</code>, binding <code>ASSETS</code>.',
+          what: `<p>The Expo web export. <code>not_found_handling: single-page-application</code> answers unknown paths with <code>index.html</code>, so client-side routes survive a reload.</p><p><code>run_worker_first: ["/api/*"]</code> sends API paths to the Worker code instead of the SPA fallback. A request that still reaches the code without matching a route falls through to <code>ASSETS.fetch</code>.</p>`,
+          where: [
+            { p: 'wrangler.jsonc', note: 'assets' },
+            { p: 'apps/api/src/index.ts', note: 'last route' },
+          ],
+          change: [
+            `Keep every API path under <code>/api/</code>. Anything else is answered with the web app.`,
+          ],
+        },
+        {
+          id: 'hono',
+          kind: 'worker',
+          parent: 'worker',
+          x: 640,
+          y: 350,
+          eyebrow: 'Worker',
+          title: 'Hono API',
+          summary: 'The <code>/api/*</code> routes.',
+          extra: 'routes',
+          what: `<p>All routes are in <code>apps/api/src/index.ts</code>. <code>requireUser</code> loads the session and role, and <code>requireAdmin</code> follows it on admin routes. Request bodies are checked with Zod schemas from <code>packages/shared</code>.</p><p>CORS only matters in dev, where the app is on another port. <code>onError</code> turns AI provider errors into one response shape. Anything else becomes a bare 500 and is logged.</p>`,
+          where: [
+            { p: 'apps/api/src/index.ts' },
+            { p: 'apps/api/src/preferences.ts' },
+            { p: 'apps/api/src/admin.ts' },
+            { p: 'apps/api/test/', note: 'API tests' },
+          ],
+          change: [
+            `A new route: add it in <code>index.ts</code> behind <code>requireUser</code> (and <code>requireAdmin</code> if needed), put its schema and types in <code>packages/shared</code>, add a test in <code>apps/api/test</code>, and add it to the route list on this page.`,
+            `API tests run in the Workers runtime against a real local D1. Storage is shared within a test file, so use <code>testUser()</code> for a unique email.`,
+          ],
+        },
+        {
+          id: 'auth',
+          kind: 'worker',
+          parent: 'worker',
+          x: 640,
+          y: 220,
+          eyebrow: 'Worker',
+          title: 'better-auth',
+          summary: '<code>/api/auth/*</code>, sessions and roles.',
+          what: `<p>Built per request with <code>createAuth(env, origin)</code>, because D1 bindings only exist per request. It is cheap: nothing connects until a query runs.</p><ul><li>Email and password, plus GitHub when both GitHub values are set.</li><li><code>expo</code> plugin: native sessions, and the web client in dev.</li><li><code>captcha</code> plugin: Turnstile on sign-up, sign-in and password reset.</li><li><code>role</code> is an extra field with <code>input: false</code>, so no request body can set it.</li><li>Hooks make <code>ADMIN_EMAILS</code> addresses admin on sign-up or next sign-in, verified email only.</li><li>Users can delete their own account. An admin cannot.</li></ul>`,
+          where: [{ p: 'apps/api/src/auth.ts' }, { p: 'apps/mobile/src/lib/auth-client.ts' }],
+          change: [
+            `Never rename a property of the auth tables in <code>schema.ts</code>. The Drizzle adapter looks fields up by property name.`,
+            `After a better-auth upgrade, compare the schema with <code>npx @better-auth/cli generate</code>.`,
+            `The captcha endpoints are listed on purpose, so an upgrade cannot widen or narrow what is gated.`,
+          ],
+        },
+        {
+          id: 'ai',
+          kind: 'worker',
+          parent: 'worker',
+          x: 640,
+          y: 480,
+          eyebrow: 'Worker',
+          title: 'AI adapters',
+          summary: 'Suggestions, provider settings, key encryption.',
+          what: `<p><code>ADAPTERS</code> maps each provider in <code>AI_PROVIDERS</code> to an adapter that lists models, pings and suggests.</p><p><code>credentials.ts</code> reads and writes <code>user_ai_credentials</code>. <code>crypto.ts</code> encrypts keys with AES-256-GCM under <code>AI_KEY_ENCRYPTION_KEY</code>, bound to the user's id. <code>suggest/</code> builds the prompt and checks the structured answer.</p><p>Workers AI is for pro and admin only (<code>canUseAiProvider</code> in the shared package).</p>`,
+          where: [
+            { p: 'apps/api/src/ai/' },
+            { p: 'apps/api/src/suggest/' },
+            { p: 'packages/shared/src/ai.ts' },
+          ],
+          change: [
+            `Another provider: an adapter in <code>apps/api/src/ai/</code>, an entry in <code>ADAPTERS</code> and in <code>AI_PROVIDERS</code>, and in <code>KEYED_AI_PROVIDERS</code> if it takes a key.`,
+          ],
+        },
+        {
+          id: 'config',
+          kind: 'worker',
+          parent: 'worker',
+          x: 640,
+          y: 610,
+          eyebrow: 'Worker env',
+          title: 'Vars and secrets',
+          summary: '<code>wrangler.jsonc</code> and the dashboard.',
+          extra: 'config',
+          what: `<p>Configuration has two homes, for a reason. <code>wrangler deploy</code> replaces vars and bindings with what <code>wrangler.jsonc</code> says, but keeps secrets. So public values go in the file, and secrets go in the dashboard.</p>`,
+          where: [
+            { p: 'wrangler.jsonc' },
+            { p: '.dev.vars.example' },
+            {
+              dash: 'Workers &amp; Pages &gt; autobourdain &gt; Settings &gt; Variables and Secrets',
+            },
+          ],
+          change: [
+            `A new public value: a var in <code>wrangler.jsonc</code>, then <code>npm run cf-typegen</code>.`,
+            `A new secret: add it in the dashboard as a Secret, and list it in <code>.dev.vars.example</code> and in the comment at the end of <code>wrangler.jsonc</code>.`,
+            `Losing <code>AI_KEY_ENCRYPTION_KEY</code> makes every stored key unreadable. Keep a copy.`,
+          ],
+          local: {
+            what: `<p>Locally <code>.dev.vars</code> supplies the secrets and overrides some vars: <code>BETTER_AUTH_URL</code> is blank and the Turnstile keys are Cloudflare's test keys.</p>`,
+          },
+        },
+
+        {
+          id: 'turnstile',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          x: 940,
+          y: 90,
+          eyebrow: 'Cloudflare',
+          title: 'Turnstile',
+          summary: 'Bot check on email sign-up and sign-in.',
+          what: `<p>Guards <code>/sign-up/email</code>, <code>/sign-in/email</code> and <code>/request-password-reset</code>. The browser sends the widget's token as <code>x-captcha-response</code>, and better-auth's captcha plugin verifies it before the handler runs. A missing secret breaks these endpoints loudly instead of leaving them open.</p><p>The site key is public. It is in <code>apps/mobile/.env.production</code> for the web bundle and in <code>TURNSTILE_SITE_KEY</code> for the native WebView page. Both must name the same widget.</p><p>GitHub sign-in is not gated: the exchange happens on github.com.</p>`,
+          where: [
+            { dash: 'Turnstile &gt; the autobourdain widget' },
+            { p: 'apps/api/src/auth.ts' },
+            { p: 'apps/api/src/turnstile-page.ts' },
+          ],
+          change: [`A new hostname has to be added to the widget in the dashboard.`],
+          local: {
+            summary: 'Test keys locally: always passes.',
+            what: `<p>Locally the keys are Cloudflare's always-passes test keys, from <code>.dev.vars</code> and <code>apps/mobile/.env.development</code>. To test the failure path, use the site key <code>2x00000000000000000000AB</code>, which always blocks.</p>`,
+          },
+        },
+        {
+          id: 'observability',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          modes: ['prod'],
+          x: 350,
+          y: 340,
+          eyebrow: 'Cloudflare',
+          title: 'Observability',
+          summary: 'Worker logs.',
+          what: `<p><code>observability.enabled</code> in <code>wrangler.jsonc</code>. Every request the Worker handles is logged here, including the unexpected errors <code>onError</code> logs with <code>console.error</code>.</p><p>Nothing calls it directly, so it has no lines.</p>`,
+          where: [
+            { dash: 'Workers &amp; Pages &gt; autobourdain &gt; Observability' },
+            { p: 'wrangler.jsonc' },
+          ],
+          change: [],
+        },
+        {
+          id: 'workersai',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          x: 940,
+          y: 480,
+          eyebrow: 'Cloudflare',
+          title: 'Workers AI',
+          summary: 'Binding <code>AI</code>, billed to the account.',
+          what: `<p>Models on the app's own Cloudflare account, through the <code>AI</code> binding. There is no key. Pro and admin only.</p><p>The free plan covers 10,000 neurons a day, roughly a dozen asks on Llama 3.3 70B. After that, asks fail until 00:00 UTC unless the account is on Workers Paid, at $0.011 per 1,000 neurons.</p><p>The models on offer are <code>WORKERS_AI_MODELS</code>, picked by hand.</p>`,
+          where: [{ p: 'apps/api/src/ai/workers-ai.ts' }, { p: 'wrangler.jsonc', note: 'ai' }],
+          change: [
+            `A new model goes in <code>WORKERS_AI_MODELS</code> after trying it against real asks. Only models that reliably answer in JSON mode belong there.`,
+          ],
+          local: {
+            summary: 'Still remote: <code>wrangler dev</code> spends real neurons.',
+            what: `<p><code>remote: true</code> in <code>wrangler.jsonc</code>: even under <code>wrangler dev</code> it runs on Cloudflare, spends real neurons and needs <code>npx wrangler login</code>.</p>`,
+          },
+        },
+        {
+          id: 'd1',
+          kind: 'cloudflare',
+          parent: 'cloudflare',
+          x: 940,
+          y: 280,
+          eyebrow: 'Cloudflare',
+          title: 'D1: autobourdain',
+          summary: 'SQLite, binding <code>DB</code>.',
+          what: `<p>Everything the app stores: four better-auth tables and two of the app's own. The <a href="#database">Database tab</a> has every table and column.</p><p>The code reaches it through Drizzle. Migrations are generated from <code>schema.ts</code> into <code>apps/api/migrations</code>.</p>`,
+          where: [
+            { p: 'apps/api/src/db/schema.ts' },
+            { p: 'apps/api/migrations/' },
+            { p: 'wrangler.jsonc', note: 'd1_databases' },
+          ],
+          change: [
+            `Follow the steps in the <a href="#database">Database tab</a>, or pick the Change the schema flow above.`,
+            `Remote migrations always run before the deploy that needs them.`,
+          ],
+          local: {
+            summary: 'A local SQLite file under <code>.wrangler/state</code>.',
+            what: `<p>Locally D1 is a SQLite file under <code>.wrangler/state</code>, filled by <code>npm run db:migrate</code>. Tests build their own copy from the same migrations.</p><p>The <a href="#database">Database tab</a> has every table and column.</p>`,
+          },
+        },
+
+        {
+          id: 'oauth',
+          kind: 'outside',
+          parent: 'outside',
+          x: 1240,
+          y: 0,
+          eyebrow: 'GitHub',
+          title: 'GitHub OAuth app',
+          summary: 'Sign in with GitHub.',
+          what: `<p>One OAuth app with two callback URLs, <code>http://localhost:8787/api/auth/callback/github</code> and the deployed origin's. The client id is public and is a var. The client secret is a secret.</p><p>GitHub is the only sign-in that verifies an email, so admins sign in with GitHub.</p>`,
+          where: [
+            {
+              url: 'https://github.com/settings/developers',
+              label: 'github.com/settings/developers',
+            },
+            { p: 'apps/api/src/auth.ts' },
+          ],
+          change: [`Leaving the GitHub values empty locally simply turns GitHub sign-in off.`],
+        },
+        {
+          id: 'anthropic',
+          kind: 'outside',
+          parent: 'outside',
+          x: 1240,
+          y: 630,
+          eyebrow: 'Anthropic',
+          title: 'Anthropic API',
+          summary: "The user's own key.",
+          what: `<p>The keyed provider. Each user brings their own key under Settings -&gt; AI. It is stored encrypted in <code>user_ai_credentials</code> and decrypted only inside the Worker.</p><p>The model list is fetched with the key and cached for 24 hours. If Anthropic cannot be reached, the stale list is served.</p>`,
+          where: [{ p: 'apps/api/src/ai/anthropic.ts' }],
+          change: [`The tests only ever talk to a fake Anthropic.`],
+        },
+      ];
+
+      /**
+       * Edges. `sh` / `th` are the handles the edge leaves and enters: a side
+       * (t, r, b, l), at its middle, or with -a / -b at 30% / 70% along it, so
+       * two lines never end on the same point.
+       * `step` moves the bend of a stepped edge (0 at the source, 1 at the
+       * target), and `offset` how far it first runs out from the side.
+       */
+      const ARCH_EDGES = [
+        {
+          id: 'web-domain',
+          s: 'web',
+          t: 'domain',
+          label: 'HTTPS',
+          desc: 'Every page and every API call goes to the one origin. It is same-origin, so the session is a cookie.',
+          modes: ['prod'],
+        },
+        {
+          id: 'web-wranglerdev',
+          s: 'web',
+          t: 'wranglerdev',
+          label: 'API on :8787',
+          desc: 'In dev the app calls the API on port 8787. That is cross-origin, so CORS allows TRUSTED_ORIGINS.',
+          modes: ['local'],
+        },
+        {
+          id: 'web-metro',
+          s: 'web',
+          t: 'metro',
+          sh: 'l',
+          th: 'r',
+          label: 'loads the bundle',
+          desc: 'In dev the page and its JavaScript come from Metro, with fast refresh.',
+          modes: ['local'],
+        },
+        {
+          id: 'native-domain',
+          s: 'native',
+          t: 'domain',
+          th: 'l-b',
+          label: 'Bearer token',
+          desc: 'The native app sends its session token in the Authorization header, and loads /api/turnstile in a WebView.',
+          modes: ['prod'],
+        },
+        {
+          id: 'native-wranglerdev',
+          s: 'native',
+          t: 'wranglerdev',
+          th: 'l-b',
+          label: 'LAN IP :8787',
+          desc: 'On a phone, the app calls port 8787 on the address it loaded the bundle from.',
+          modes: ['local'],
+        },
+        {
+          id: 'web-turnstile',
+          s: 'web',
+          t: 'turnstile',
+          sh: 't-b',
+          th: 't',
+          offset: 105,
+          label: 'widget token',
+          desc: 'The email sign-in and sign-up forms render the Turnstile widget, which hands back a token.',
+        },
+        {
+          id: 'web-oauth',
+          s: 'web',
+          t: 'oauth',
+          sh: 't-a',
+          th: 't',
+          offset: 30,
+          label: 'authorize',
+          desc: 'For GitHub sign-in the browser goes to github.com, and comes back to /api/auth/callback/github.',
+        },
+        {
+          id: 'domain-assets',
+          s: 'domain',
+          t: 'assets',
+          sh: 'r-a',
+          label: 'not /api/*',
+          desc: 'Everything outside /api/ is the web build.',
+          modes: ['prod'],
+        },
+        {
+          id: 'domain-hono',
+          s: 'domain',
+          t: 'hono',
+          sh: 'r-b',
+          label: '/api/*',
+          desc: 'run_worker_first sends /api/* to the Worker code.',
+          modes: ['prod'],
+        },
+        {
+          id: 'wranglerdev-assets',
+          s: 'wranglerdev',
+          t: 'assets',
+          sh: 'r-a',
+          label: 'npm run preview',
+          desc: 'Only with npm run preview. Otherwise Metro serves the app.',
+          modes: ['local'],
+        },
+        {
+          id: 'wranglerdev-hono',
+          s: 'wranglerdev',
+          t: 'hono',
+          sh: 'r-b',
+          label: '/api/*',
+          desc: 'API calls run the Worker code locally.',
+          modes: ['local'],
+        },
+        {
+          id: 'hono-auth',
+          s: 'hono',
+          t: 'auth',
+          sh: 't',
+          th: 'b',
+          label: 'getSession, /api/auth/*',
+          desc: 'better-auth owns /api/auth/*, and every protected route asks it for the session.',
+        },
+        {
+          id: 'hono-ai',
+          s: 'hono',
+          t: 'ai',
+          sh: 'b',
+          th: 't',
+          label: 'suggest, AI settings',
+          desc: '/api/suggest, /api/ai and /api/ai-key call into the AI code.',
+        },
+        {
+          id: 'hono-d1',
+          s: 'hono',
+          t: 'd1',
+          label: 'preferences, admin',
+          desc: 'Preferences and the admin routes read and write D1 through Drizzle.',
+        },
+        {
+          id: 'auth-turnstile',
+          s: 'auth',
+          t: 'turnstile',
+          step: 0.56,
+          label: 'siteverify',
+          desc: 'The captcha plugin checks the token with Cloudflare.',
+        },
+        {
+          id: 'auth-d1',
+          s: 'auth',
+          t: 'd1',
+          sh: 'r-b',
+          th: 'l-a',
+          step: 0.69,
+          label: 'users, sessions',
+          desc: 'better-auth reads and writes user, session, account and verification.',
+        },
+        {
+          id: 'auth-oauth',
+          s: 'auth',
+          t: 'oauth',
+          sh: 'r-a',
+          step: 0.04,
+          label: 'code for token',
+          desc: 'better-auth swaps the OAuth code for a token and reads the profile.',
+        },
+        {
+          id: 'ai-workersai',
+          s: 'ai',
+          t: 'workersai',
+          label: 'AI binding',
+          desc: 'Workers AI through the binding, billed to the app.',
+        },
+        {
+          id: 'ai-d1',
+          s: 'ai',
+          t: 'd1',
+          sh: 'r-a',
+          th: 'l-b',
+          step: 0.85,
+          label: 'user_ai_credentials',
+          desc: 'Provider settings, encrypted keys and cached model lists.',
+        },
+        {
+          id: 'ai-anthropic',
+          s: 'ai',
+          t: 'anthropic',
+          sh: 'r-b',
+          step: 0.04,
+          label: "user's own key",
+          desc: "Anthropic, called with the user's decrypted key.",
+        },
+        {
+          id: 'devbox-develop',
+          s: 'devbox',
+          t: 'develop',
+          label: 'git push',
+          desc: 'Work is committed and pushed to develop.',
+        },
+        {
+          id: 'devbox-d1',
+          s: 'devbox',
+          t: 'd1',
+          sh: 'b',
+          th: 'r',
+          offset: 50,
+          label: 'db:migrate:remote',
+          labelLocal: 'db:migrate',
+          desc: 'Migrations from apps/api/migrations. Remote ones run before the deploy that needs them.',
+        },
+        {
+          id: 'develop-release',
+          s: 'develop',
+          t: 'release',
+          sh: 't',
+          th: 'b',
+          label: 'merge on deploy',
+          desc: 'release only moves by merging develop, when a deploy is asked for.',
+        },
+        {
+          id: 'release-builds',
+          s: 'release',
+          t: 'builds',
+          sh: 'r',
+          th: 'l',
+          label: 'push triggers build',
+          desc: 'Workers Builds watches release.',
+          modes: ['prod'],
+        },
+        {
+          id: 'builds-worker',
+          s: 'builds',
+          t: 'worker',
+          sh: 'r',
+          th: 'b',
+          label: 'wrangler deploy',
+          desc: 'npm run build, then npx wrangler deploy.',
+          modes: ['prod'],
+        },
+        {
+          id: 'shared-native',
+          s: 'shared',
+          t: 'native',
+          sh: 't',
+          th: 'b',
+          dash: true,
+          label: 'imported by',
+          desc: 'The app imports types and schemas from packages/shared.',
+        },
+        {
+          id: 'shared-hono',
+          s: 'shared',
+          t: 'hono',
+          th: 'l-b',
+          step: 0.86,
+          dash: true,
+          label: 'imported by',
+          desc: 'The API imports the same types and schemas.',
+        },
+      ];
+
+      /** Request flows. A step names an edge (`e`) or, when nothing travels, a node (`n`). */
+      const FLOWS = [
+        {
+          id: 'load',
+          title: 'Load the app',
+          intro: 'What happens when someone opens a page.',
+          steps: [
+            {
+              e: 'web-domain',
+              t: 'The browser asks for a page, for example <code>/settings</code>.',
+            },
+            {
+              e: 'domain-assets',
+              t: 'The path is not under <code>/api/</code>, so the asset layer answers. An unknown path gets <code>index.html</code>, and expo-router takes over in the browser.',
+            },
+            {
+              e: 'web-domain',
+              t: 'The app calls <code>GET /api/me</code> to find out who is signed in.',
+            },
+            {
+              e: 'domain-hono',
+              t: '<code>run_worker_first</code> sends <code>/api/*</code> to the Worker code.',
+            },
+            { e: 'hono-auth', t: 'better-auth reads the session cookie.' },
+            {
+              e: 'auth-d1',
+              t: 'It looks the session and user up in D1. The app gets the user, or <code>null</code>.',
+            },
+          ],
+        },
+        {
+          id: 'github',
+          title: 'Sign in with GitHub',
+          intro: 'OAuth through github.com. Not behind Turnstile.',
+          steps: [
+            {
+              e: 'web-domain',
+              t: 'The app posts to <code>/api/auth/sign-in/social</code> with provider <code>github</code>.',
+            },
+            { e: 'domain-hono', t: 'The Worker code takes it.' },
+            { e: 'hono-auth', t: 'better-auth answers with the GitHub authorize URL.' },
+            { e: 'web-oauth', t: 'The browser goes to github.com, and the user approves the app.' },
+            {
+              e: 'web-domain',
+              t: 'GitHub sends the browser back to <code>/api/auth/callback/github</code> with a code.',
+            },
+            {
+              e: 'auth-oauth',
+              t: 'better-auth swaps the code for a token, and reads the profile and the verified email.',
+            },
+            {
+              e: 'auth-d1',
+              t: 'It creates or updates <code>user</code> and <code>account</code>, and creates a <code>session</code>. An address in <code>ADMIN_EMAILS</code> becomes <code>admin</code>.',
+            },
+          ],
+        },
+        {
+          id: 'password',
+          title: 'Sign in with a password',
+          intro: 'Email and password, with the Turnstile check first.',
+          steps: [
+            {
+              e: 'web-turnstile',
+              t: 'The form renders the Turnstile widget, which hands back a token.',
+            },
+            {
+              e: 'web-domain',
+              t: 'The app posts to <code>/api/auth/sign-in/email</code> with the token in <code>x-captcha-response</code>.',
+            },
+            { e: 'domain-hono', t: 'The Worker code takes it.' },
+            { e: 'hono-auth', t: 'The request reaches better-auth.' },
+            {
+              e: 'auth-turnstile',
+              t: 'The captcha plugin verifies the token with Cloudflare before the handler runs. A missing or bad token stops here.',
+            },
+            {
+              e: 'auth-d1',
+              t: 'better-auth checks the hashed password in <code>account</code> and creates a <code>session</code>.',
+            },
+          ],
+        },
+        {
+          id: 'suggest',
+          title: 'Ask for suggestions',
+          intro: 'The Today page asking for three meals.',
+          steps: [
+            { e: 'web-domain', t: 'The Today page posts the ask to <code>/api/suggest</code>.' },
+            {
+              e: 'domain-hono',
+              t: 'The Worker code takes it, and checks the body with the shared schema.',
+            },
+            { e: 'hono-auth', t: '<code>requireUser</code> loads the session and the role.' },
+            { e: 'hono-ai', t: '<code>getActiveConnection</code> looks for the active provider.' },
+            { e: 'ai-d1', t: 'It reads the active <code>user_ai_credentials</code> row.' },
+            {
+              n: 'config',
+              t: 'A stored key is decrypted with <code>AI_KEY_ENCRYPTION_KEY</code>. <code>canUseAiProvider</code> checks that the role may use the provider.',
+            },
+            {
+              e: 'hono-d1',
+              t: '<code>recipePreferences</code> is read from <code>user_preferences</code> and added to the prompt.',
+            },
+            {
+              e: 'ai-anthropic',
+              t: "For Anthropic, the adapter calls the API with the user's own key.",
+            },
+            {
+              e: 'ai-workersai',
+              t: 'For Workers AI, it calls the <code>AI</code> binding instead, billed to the app.',
+            },
+            {
+              n: 'hono',
+              t: 'The answer is checked against the shared suggestion schema, and three suggestions go back.',
+            },
+          ],
+        },
+        {
+          id: 'schema',
+          title: 'Change the schema',
+          intro: 'From an edit in schema.ts to a migrated production database.',
+          steps: [
+            { n: 'devbox', t: 'Edit <code>apps/api/src/db/schema.ts</code>.' },
+            {
+              n: 'devbox',
+              t: 'Generate a named migration: <code>npm run db:generate -w @autobourdain/api -- --name &lt;what_changed&gt;</code>.',
+            },
+            {
+              e: 'devbox-d1',
+              t: 'Apply it locally with <code>npm run db:migrate</code>. <code>npm test</code> builds its database from the same files.',
+            },
+            {
+              n: 'devbox',
+              t: 'Update the Database tab of <code>documentation.html</code> in the same change.',
+            },
+            { e: 'devbox-develop', t: 'Commit and push to <code>develop</code>.' },
+            {
+              e: 'devbox-d1',
+              t: 'Before the deploy that carries it, run <code>npm run db:migrate:remote</code>. Code never reaches production ahead of its schema.',
+            },
+          ],
+        },
+        {
+          id: 'deploy',
+          title: 'Deploy',
+          intro: 'Only when asked. The order comes from CLAUDE.md.',
+          steps: [
+            {
+              n: 'devbox',
+              t: 'Run the checks in order and stop at the first failure: clean working tree, <code>develop</code> pushed, <code>npm run typecheck</code>, <code>npm run lint</code>, <code>npm test</code>, <code>npm run build</code>.',
+            },
+            {
+              e: 'devbox-d1',
+              t: 'Apply migrations remotely with <code>npm run db:migrate:remote</code>.',
+            },
+            {
+              n: 'devbox',
+              t: 'Ask "Are you sure you want to deploy? yes/no". Anything but yes stops here.',
+            },
+            {
+              e: 'develop-release',
+              t: 'Merge <code>develop</code> into <code>release</code> and push.',
+            },
+            { e: 'release-builds', t: 'Workers Builds sees the push.' },
+            {
+              e: 'builds-worker',
+              t: 'It runs <code>npm run build</code>, then <code>npx wrangler deploy</code>. Vars and bindings come from <code>wrangler.jsonc</code>. Secrets stay as set in the dashboard.',
+            },
+            { n: 'devbox', t: 'Switch back to <code>develop</code>.' },
+          ],
+        },
+      ];
+
+      const ROUTES = [
+        ['GET', '/api/health', 'public', 'Liveness check'],
+        [
+          'GET POST',
+          '/api/auth/*',
+          'better-auth',
+          'Sign-up, sign-in, OAuth callbacks, session refresh, sign-out',
+        ],
+        ['POST', '/api/auth/delete-user', 'session', 'Delete your own account. Never an admin'],
+        ['GET', '/api/me', 'public', 'The current user, or null'],
+        ['GET', '/api/preferences', 'user', 'The preferences, defaults filled in'],
+        ['PATCH', '/api/preferences', 'user', 'Change some preferences. Returns them all'],
+        ['GET', '/api/ai', 'user', 'The AI providers set up, and the active one'],
+        ['PUT', '/api/ai', 'user', 'Switch provider. Workers AI is pro and admin'],
+        ['PATCH', '/api/ai', 'user', "Change the active provider's model"],
+        [
+          'GET',
+          '/api/ai/models',
+          'user',
+          'The models on offer, cached. <code>?refresh=true</code> refetches',
+        ],
+        ['POST', '/api/ai/test', 'user', 'A tiny real request, to check key and billing'],
+        ['PUT', '/api/ai-key', 'user', 'Check a key, store it, make it active'],
+        ['DELETE', '/api/ai-key/:provider', 'user', "Remove a provider's key"],
+        ['POST', '/api/suggest', 'user', 'Three meal suggestions'],
+        ['GET', '/api/admin/users', 'admin', 'Every user and their role'],
+        ['PATCH', '/api/admin/users/:id', 'admin', "Change a user's role"],
+        ['DELETE', '/api/admin/users/:id', 'admin', 'Delete a user who is not an admin'],
+        ['GET', '/api/turnstile', 'public', 'The Turnstile widget page, for the native WebView'],
+      ];
+
+      const COMMANDS = [
+        ['npm run dev', 'Expo dev server on :8081'],
+        ['npm run dev:api', 'wrangler dev on :8787, which the app needs'],
+        ['npm run preview', 'Build the web export and serve it from the Worker'],
+        ['npm run typecheck', 'All workspaces'],
+        ['npm run lint', 'ESLint, all workspaces'],
+        ['npm test', 'Vitest (API) and Jest (app)'],
+        ['npm run format', 'Prettier'],
+        ['npm run db:generate', 'Schema change to migration (use the workspace form with --name)'],
+        ['npm run db:migrate', 'Apply migrations to the local D1'],
+        ['npm run db:migrate:remote', 'Apply migrations to the remote D1'],
+        ['npm run cf-typegen', 'Regenerate binding types after editing wrangler.jsonc'],
+      ];
+
+      const CONFIG = [
+        [
+          'BETTER_AUTH_URL',
+          'var',
+          'The public origin. Blank locally, so auth uses the request origin',
+        ],
+        [
+          'TRUSTED_ORIGINS',
+          'var',
+          'Extra origins allowed to call with credentials (the dev servers)',
+        ],
+        ['GITHUB_CLIENT_ID', 'var', 'Public: it travels in the authorize URL'],
+        ['TURNSTILE_SITE_KEY', 'var', 'Public: the native WebView page renders the widget with it'],
+        ['BETTER_AUTH_SECRET', 'secret', 'Signs sessions'],
+        ['GITHUB_CLIENT_SECRET', 'secret', 'GitHub sign-in'],
+        ['TURNSTILE_SECRET_KEY', 'secret', 'Required: email sign-in fails closed without it'],
+        ['AI_KEY_ENCRYPTION_KEY', 'secret', "Encrypts users' AI keys. Losing it loses them"],
+        ['ADMIN_EMAILS', 'secret', 'Addresses made admin. Only grants, never takes away'],
+      ];
+
+      // ---- Database ---------------------------------------------------------
+
+      const DB_ZONES = [
+        {
+          id: 'z-auth',
+          kind: 'auth',
+          x: 0,
+          y: 0,
+          w: 760,
+          h: 740,
+          title: 'Auth tables - owned by better-auth',
+        },
+        { id: 'z-app', kind: 'app', x: 820, y: 0, w: 340, h: 740, title: 'Application tables' },
+      ];
+
+      /**
+       * Tables, in SQL column order of the diagram. `fk` points at the parent
+       * column, `side` is the side of this table the edge leaves from.
+       */
+      const TABLES = [
+        {
+          id: 'session',
+          zone: 'z-auth',
+          kind: 'better-auth',
+          x: 30,
+          y: 50,
+          side: 'r',
+          summary:
+            "One row per signed-in device. The token is what the cookie, or the native app's <code>Authorization</code> header, carries.",
+          migrations: ['0000_init'],
+          columns: [
+            { name: 'id', prop: 'id', type: 'text', pk: true, meaning: 'Primary key' },
+            { name: 'expires_at', prop: 'expiresAt', type: 'integer', meaning: 'Unix seconds' },
+            { name: 'token', prop: 'token', type: 'text', uk: true, meaning: 'Unique' },
+            {
+              name: 'ip_address',
+              prop: 'ipAddress',
+              type: 'text',
+              null: true,
+              meaning: 'From <code>cf-connecting-ip</code>',
+            },
+            { name: 'user_agent', prop: 'userAgent', type: 'text', null: true, meaning: '' },
+            {
+              name: 'user_id',
+              prop: 'userId',
+              type: 'text',
+              fk: 'user.id',
+              meaning: '<code>user.id</code>, cascade on delete',
+            },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              meaning: 'Set by better-auth on refresh',
+            },
+          ],
+          indexes: ['<code>session_token_unique</code> on <code>token</code>'],
+        },
+        {
+          id: 'account',
+          zone: 'z-auth',
+          kind: 'better-auth',
+          x: 30,
+          y: 340,
+          side: 'r',
+          summary:
+            'One row per way a user signs in: <code>credential</code> for email and password, <code>github</code> for GitHub.',
+          migrations: ['0000_init'],
+          columns: [
+            { name: 'id', prop: 'id', type: 'text', pk: true, meaning: 'Primary key' },
+            {
+              name: 'account_id',
+              prop: 'accountId',
+              type: 'text',
+              meaning: "The user's id at the provider",
+            },
+            {
+              name: 'provider_id',
+              prop: 'providerId',
+              type: 'text',
+              meaning: '<code>credential</code> or <code>github</code>',
+            },
+            {
+              name: 'user_id',
+              prop: 'userId',
+              type: 'text',
+              fk: 'user.id',
+              meaning: '<code>user.id</code>, cascade on delete',
+            },
+            {
+              name: 'access_token',
+              prop: 'accessToken',
+              type: 'text',
+              null: true,
+              meaning: 'OAuth only',
+            },
+            {
+              name: 'refresh_token',
+              prop: 'refreshToken',
+              type: 'text',
+              null: true,
+              meaning: 'OAuth only',
+            },
+            { name: 'id_token', prop: 'idToken', type: 'text', null: true, meaning: 'OAuth only' },
+            {
+              name: 'access_token_expires_at',
+              prop: 'accessTokenExpiresAt',
+              type: 'integer',
+              null: true,
+              meaning: 'OAuth only',
+            },
+            {
+              name: 'refresh_token_expires_at',
+              prop: 'refreshTokenExpiresAt',
+              type: 'integer',
+              null: true,
+              meaning: 'OAuth only',
+            },
+            { name: 'scope', prop: 'scope', type: 'text', null: true, meaning: 'OAuth only' },
+            {
+              name: 'password',
+              prop: 'password',
+              type: 'text',
+              null: true,
+              meaning: 'Hashed. <code>credential</code> only',
+            },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              meaning: 'Set by better-auth',
+            },
+          ],
+          indexes: [],
+        },
+        {
+          id: 'user',
+          zone: 'z-auth',
+          kind: 'better-auth',
+          x: 450,
+          y: 50,
+          summary:
+            'One row per person. Every other table except <code>verification</code> hangs off it and is deleted with it.',
+          migrations: ['0000_init', '0003_user_role'],
+          columns: [
+            {
+              name: 'id',
+              prop: 'id',
+              type: 'text',
+              pk: true,
+              meaning: 'Primary key, set by better-auth',
+            },
+            { name: 'name', prop: 'name', type: 'text', meaning: 'Display name' },
+            { name: 'email', prop: 'email', type: 'text', uk: true, meaning: 'Unique' },
+            {
+              name: 'email_verified',
+              prop: 'emailVerified',
+              type: 'integer',
+              def: 'false',
+              meaning: 'Boolean',
+            },
+            {
+              name: 'image',
+              prop: 'image',
+              type: 'text',
+              null: true,
+              meaning: 'Avatar URL, from GitHub',
+            },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'role',
+              prop: 'role',
+              type: 'text',
+              def: "'normal'",
+              meaning:
+                'One of <code>ROLES</code>: <code>normal</code>, <code>pro</code>, <code>admin</code>',
+            },
+          ],
+          indexes: ['<code>user_email_unique</code> on <code>email</code>'],
+          notes: `<p><b><code>role</code> is ours, not better-auth's.</b> It is registered with better-auth as an extra field with <code>input: false</code> (<code>auth.ts</code>). It comes back on the session user, but no sign-up or update-user body can set it.</p><p>Only two things change it: <code>PATCH /api/admin/users/:id</code> (<code>admin.ts</code>), and the <code>ADMIN_EMAILS</code> secret. That makes a listed address admin on sign-up or on its next sign-in, provided <code>email_verified</code> is set - in practice, a GitHub account. <code>ADMIN_EMAILS</code> only ever grants admin. Taking an address off the list demotes no one.</p><p><code>ROLES</code> lives in <code>packages/shared/src/roles.ts</code>. There is no CHECK constraint: a value that is not one of them reads as <code>normal</code>.</p><p>Deleting a user, through their own account page or the admin Users page, takes every row hanging off it. An admin cannot be deleted either way.</p>`,
+        },
+        {
+          id: 'verification',
+          zone: 'z-auth',
+          kind: 'better-auth',
+          x: 450,
+          y: 380,
+          summary: 'Short-lived tokens: email verification and password reset.',
+          migrations: ['0000_init'],
+          columns: [
+            { name: 'id', prop: 'id', type: 'text', pk: true, meaning: 'Primary key' },
+            {
+              name: 'identifier',
+              prop: 'identifier',
+              type: 'text',
+              meaning: 'What the token is for, for example an email',
+            },
+            { name: 'value', prop: 'value', type: 'text', meaning: 'The token' },
+            { name: 'expires_at', prop: 'expiresAt', type: 'integer', meaning: 'Unix seconds' },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+          ],
+          indexes: [],
+          notes: `<p>It stands alone on purpose: rows are matched by <code>identifier</code>, not by a foreign key.</p>`,
+        },
+        {
+          id: 'user_preferences',
+          zone: 'z-app',
+          kind: 'app',
+          x: 850,
+          y: 50,
+          side: 'l',
+          summary:
+            "A user's preferences, one row per key. Read and written by <code>GET</code> and <code>PATCH /api/preferences</code> (<code>preferences.ts</code>).",
+          migrations: ['0001_user_preferences'],
+          columns: [
+            {
+              name: 'user_id',
+              prop: 'userId',
+              type: 'text',
+              pk: true,
+              fk: 'user.id',
+              meaning: '<code>user.id</code>, cascade on delete',
+            },
+            {
+              name: 'key',
+              prop: 'key',
+              type: 'text',
+              pk: true,
+              meaning: 'The preference, for example <code>theme</code>',
+            },
+            { name: 'value', prop: 'value', type: 'text', meaning: 'JSON-encoded value' },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: 'Set on every upsert',
+            },
+          ],
+          indexes: [
+            'Primary key <code>(user_id, key)</code>: one value per key per user. <code>user_id</code> leads, so it doubles as the index for "all of this user\'s preferences".',
+          ],
+          notes: `<p><b>Key-value, on purpose.</b> A new preference is an entry in <code>preferencesSchema</code> and <code>DEFAULT_PREFERENCES</code> (<code>packages/shared/src/preferences.ts</code>), with no migration. The cost is that SQLite knows nothing about the values: they are opaque JSON and cannot be filtered on in SQL.</p><p><b>No row means the default.</b> A user only gets a row once they change a setting, and <code>GET</code> folds whatever rows exist over the defaults. A default changed later therefore reaches everyone who never picked.</p><p><b>Zod is the only gate.</b> There is no CHECK constraint. <code>PATCH</code> validates every key and value with <code>preferencesPatchSchema</code>, and rejects unknown keys and <code>null</code>. On read, a row whose key has been retired, or whose value no longer fits, is skipped and the default stands in.</p><table class="grid"><thead><tr><th>Key</th><th>Value</th><th>Default</th></tr></thead><tbody><tr><td><code>theme</code></td><td><code>cocoa-plum</code> or <code>warm-ink</code></td><td><code>cocoa-plum</code></td></tr><tr><td><code>mode</code></td><td><code>light</code>, <code>dark</code> or <code>system</code></td><td><code>system</code></td></tr><tr><td><code>recipePreferences</code></td><td>Likes and dislikes, up to 2000 characters</td><td><code>''</code></td></tr></tbody></table><p style="margin-top:10px"><code>recipePreferences</code> is free text in the user's words, added to every <code>/api/suggest</code> prompt after the app's own instructions.</p>`,
+        },
+        {
+          id: 'user_ai_credentials',
+          zone: 'z-app',
+          kind: 'app',
+          x: 850,
+          y: 290,
+          side: 'l',
+          summary:
+            'The AI providers a user has set up, one row per provider, and which one is active. Used by <code>/api/ai</code>, <code>/api/ai-key</code> and <code>/api/suggest</code> (<code>ai/credentials.ts</code>).',
+          migrations: [
+            '0002_user_ai_credentials',
+            '0004_ai_credentials_is_active',
+            '0005_ai_credentials_per_provider',
+          ],
+          columns: [
+            {
+              name: 'user_id',
+              prop: 'userId',
+              type: 'text',
+              pk: true,
+              fk: 'user.id',
+              meaning: '<code>user.id</code>, cascade on delete',
+            },
+            {
+              name: 'provider',
+              prop: 'provider',
+              type: 'text',
+              pk: true,
+              meaning:
+                'One of <code>AI_PROVIDERS</code>: <code>anthropic</code>, <code>workers-ai</code>',
+            },
+            { name: 'model', prop: 'model', type: 'text', meaning: "The chosen model's id" },
+            {
+              name: 'encrypted_key',
+              prop: 'encryptedKey',
+              type: 'text',
+              null: true,
+              meaning: 'The key, encrypted: <code>v1.iv.ciphertext</code>',
+            },
+            {
+              name: 'key_hint',
+              prop: 'keyHint',
+              type: 'text',
+              null: true,
+              meaning: "The key's last 4 characters",
+            },
+            {
+              name: 'models',
+              prop: 'models',
+              type: 'text',
+              meaning: 'JSON <code>[{ id, label }]</code>, cached',
+            },
+            {
+              name: 'models_fetched_at',
+              prop: 'modelsFetchedAt',
+              type: 'integer',
+              meaning: 'When <code>models</code> was fetched',
+            },
+            {
+              name: 'is_active',
+              prop: 'isActive',
+              type: 'integer',
+              def: 'false',
+              meaning: 'Boolean. Suggestions come from this row',
+            },
+            {
+              name: 'created_at',
+              prop: 'createdAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: '',
+            },
+            {
+              name: 'updated_at',
+              prop: 'updatedAt',
+              type: 'integer',
+              def: 'unixepoch',
+              meaning: 'Set on every change',
+            },
+          ],
+          indexes: [
+            'Primary key <code>(user_id, provider)</code>: one row per provider per user.',
+            '<code>user_ai_credentials_one_active</code>: a partial unique index on <code>user_id</code> where <code>is_active = 1</code>, so the database refuses a second active row. Switching provider turns the others off and the new one on in one batch, in that order.',
+          ],
+          notes: `<p><b>Two kinds of provider.</b> A keyed provider (<code>KEYED_AI_PROVIDERS</code> - Anthropic) runs on the user's own account, and its row carries the key and its hint. Workers AI has no key: it runs on the app's Cloudflare account through the <code>AI</code> binding, and both columns are null. Its row is created the first time the user switches to it. A keyed row with no key reads as not set up.</p><p><b>Active is a choice, not a consequence.</b> Storing a key makes its provider active. Switching away keeps the key, so switching back needs no re-entry. Deleting the active key leaves nothing active, even when another provider is set up - the user picks again.</p><p><b>Who may use what is checked at the API, not here.</b> Workers AI is for pro and admin (<code>canUseAiProvider</code>). A user demoted while on it keeps the row, active, and their asks are refused until they switch.</p><p><b>The key never leaves the Worker.</b> It is encrypted with AES-256-GCM under the <code>AI_KEY_ENCRYPTION_KEY</code> secret, with the user's id bound in, so a ciphertext copied to another row does not decrypt (<code>ai/crypto.ts</code>). Reads return the provider, model and <code>key_hint</code> only. Losing the secret makes every stored key unreadable.</p><p><b>The model list is a cache.</b> It is what the provider's adapter listed, filtered to models that can return structured output, and each adapter says how long it is served for (<code>modelsTtlMs</code>). Anthropic's is fetched with the key and kept 24 hours; a provider that cannot be reached gets the stale list instead. Workers AI's is <code>WORKERS_AI_MODELS</code>, picked by hand and never served from the column, so a model added there shows up straight away. When the chosen model drops off a fresh list, the first listed model replaces it.</p><p><b>Zod is the only gate</b>, as for preferences. A row whose provider has since been removed is skipped, and a <code>models</code> value that does not parse counts as never fetched.</p>`,
+        },
+      ];
+
+      const MIGRATIONS = [
+        [
+          '0000_init',
+          'Creates <code>user</code>, <code>session</code>, <code>account</code> and <code>verification</code>.',
+        ],
+        ['0001_user_preferences', 'Creates <code>user_preferences</code>.'],
+        ['0002_user_ai_credentials', 'Creates <code>user_ai_credentials</code>, one row per user.'],
+        ['0003_user_role', 'Adds <code>user.role</code>.'],
+        ['0004_ai_credentials_is_active', 'Adds <code>is_active</code>.'],
+        [
+          '0005_ai_credentials_per_provider',
+          'One row per provider: primary key <code>(user_id, provider)</code>, nullable key columns, the one-active index.',
+        ],
+      ];
+
+      const AUTH_RULES = [
+        'Never rename a property. The Drizzle adapter looks fields up by the <em>property</em> name, not the SQL column - rename one and better-auth stops finding it.',
+        'Regenerate rather than hand-edit after a better-auth upgrade: <code>npx @better-auth/cli generate</code> prints the reference schema.',
+      ];
+
+      const SCHEMA_STEPS = [
+        'Edit <code>apps/api/src/db/schema.ts</code>.',
+        'Update this tab to match: the table in the <code>TABLES</code> list of <code>documentation.html</code>, its columns, notes and migrations.',
+        'Generate a named migration: <code>npm run db:generate -w @autobourdain/api -- --name &lt;what_changed&gt;</code>. Without <code>--name</code>, drizzle-kit picks a random name. Use the workspace form: through the root script, npm takes <code>--name</code> for itself.',
+        'Apply it locally: <code>npm run db:migrate</code>.',
+        'Apply it to Cloudflare before the deploy that carries it: <code>npm run db:migrate:remote</code>.',
+      ];
+
+      // ---- Planned work -----------------------------------------------------
+      //
+      // The live backlog. Delete an item when it is done - git history is the
+      // record. Tags link an item to an architecture node (arch:<id>) or a table
+      // (db:<table>), and each tagged node lists it in its panel.
+
+      const PLANNED = {
+        intro:
+          'Kept current as work lands. Finished items are deleted rather than ticked off, since git history is the record.',
+        nextUpNote:
+          'Ordered. Each block is expected to land before the next one starts. The blocks after the Today page are deliberately coarse; they get broken down when they come up.',
+        nextUp: [
+          {
+            title: 'Today page - first pass',
+            body: `<p>Three suggestions from an ask, and nothing else: no previous recommendations, no saved recipes, no kitchen stock. Asking again is the refinement. Leave out, rather than fake, everything that needs data we do not have: "everything at home", recently cooked, repeat counting, stock deduction.</p><p>Built end to end: each user's own Anthropic key and model under Settings -&gt; AI, their likes and dislikes under Settings -&gt; Preferences, and <code>POST /api/suggest</code> behind the Today page.</p>`,
+            items: [
+              {
+                id: 'secret-ai-key',
+                text: 'Set <code>AI_KEY_ENCRYPTION_KEY</code> as a secret in the dashboard (see Deploying in the README) before the first deploy that carries this.',
+                tags: ['arch:config', 'db:user_ai_credentials'],
+              },
+              {
+                id: 'real-ask',
+                text: 'Try a real ask against a real key - the tests only ever talk to a fake Anthropic.',
+                tags: ['arch:anthropic', 'arch:ai'],
+              },
+              {
+                id: 'secret-admin-emails',
+                text: 'Set <code>ADMIN_EMAILS</code> as a secret in the dashboard (see Deploying in the README) before the first deploy that carries roles, then sign out and back in with GitHub to pick up admin.',
+                tags: ['arch:config', 'arch:auth', 'db:user'],
+              },
+            ],
+          },
+          {
+            title: 'Followup steps',
+            body: `<p>Each one's rail entry is <code>disabled</code> in <code>apps/mobile/src/components/shell/destinations.ts</code> until it lands.</p>`,
+            items: [
+              { id: 'kitchen', text: 'Kitchen item tracking', tags: ['arch:web', 'arch:d1'] },
+              { id: 'recipes', text: 'Recipes', tags: ['arch:web', 'arch:d1'] },
+              { id: 'week', text: 'Week planning', tags: ['arch:web', 'arch:d1'] },
+            ],
+          },
+        ],
+        later: [
+          {
+            id: 'admin-paging',
+            text: 'Paginate the admin Users list once it outgrows one page - it loads every user at once.',
+            tags: ['arch:hono', 'arch:web', 'db:user'],
+          },
+          {
+            id: 'dark-palettes',
+            text: "The dark palettes' <code>muted</code>, <code>control</code> and <code>rule</code> are derived, not designed - no dark screen was ever drawn. Confirm them against a dark hi-fi pass, or accept them.",
+            tags: ['arch:web'],
+          },
+          {
+            id: 'danger-colour',
+            text: 'The <code>danger</code> colour is derived in all four palettes - no frame draws an error or a destructive action. Confirm it against a hi-fi pass, or accept it.',
+            tags: ['arch:web'],
+          },
+          {
+            id: 'recipe-photos',
+            text: 'Recipe photos - every wireframe has a dish image and we have no store for one yet. <code>imageUrl</code> is always null for now. Two known routes: the model returns a search phrase and the Worker looks it up on Unsplash or Pexels, or images are generated, which also needs a store.',
+            tags: ['arch:ai', 'arch:worker', 'arch:web'],
+          },
+          {
+            id: 'today-rest',
+            text: 'Today, the parts of <code>2e</code> left out of the first pass: the Mix / My recipes / New ideas switch, the filters (time limit, from kitchen, no repeats), Or plan ahead, Recently cooked, More from my recipes, and the Lands in / Cancel / Confirm meal row.',
+            tags: ['arch:web'],
+          },
+          {
+            id: 'meal-types',
+            text: "Meal types are fixed (<code>MEAL_TYPES</code> in <code>apps/mobile/src/lib/suggest.ts</code>). Make them the user's to edit - the contract already takes any string.",
+            tags: ['arch:web', 'arch:shared', 'db:user_preferences'],
+          },
+          {
+            id: 'likes-per-meal',
+            text: "Likes and dislikes per meal type, once meal types are the user's - the prompt is built per ask and already knows the meal type.",
+            tags: ['arch:ai', 'db:user_preferences'],
+          },
+          {
+            id: 'rate-limit',
+            text: "Rate limit asks per user. Workers AI asks are billed to the app's Cloudflare account, so for pro and admin it is about cost; own-key asks only need protecting from runaway clients. Cloudflare's rate-limit binding only counts over 10s or 60s, so a daily cap needs a D1 counter.",
+            tags: ['arch:hono', 'arch:workersai', 'arch:d1'],
+          },
+          {
+            id: 'rotate-key',
+            text: 'A procedure for rotating <code>AI_KEY_ENCRYPTION_KEY</code>. The stored format is versioned (<code>v1.</code>) to allow it, but nothing reads a second secret yet.',
+            tags: ['arch:config', 'arch:ai', 'db:user_ai_credentials'],
+          },
+          {
+            id: 'another-provider',
+            text: 'Another AI provider: an adapter in <code>apps/api/src/ai/</code>, an entry in <code>ADAPTERS</code> and in <code>AI_PROVIDERS</code>.',
+            tags: ['arch:ai', 'arch:shared', 'db:user_ai_credentials'],
+          },
+          {
+            id: 'receipts',
+            text: 'Receipt scanning into the kitchen list.',
+            tags: ['arch:ai', 'arch:web'],
+          },
+          {
+            id: 'drag-recipe',
+            text: 'Drag a saved recipe onto a day on the week board.',
+            tags: ['arch:web'],
+          },
+          {
+            id: 'narrow-nav',
+            text: 'Narrow-screen nav shape is undecided - sidebar vs bottom tabs. Decide before the app matters on a phone.',
+            tags: ['arch:web', 'arch:native'],
+          },
+          {
+            id: 'shell-diverges',
+            text: 'The shell\'s contents diverge from <code>2e</code> on purpose: the right of the top bar is empty where <code>2e</code> puts the household, no "kitchen covers" box in the rail, shorter labels, and Shopping list folded into Kitchen rather than being a sixth destination. The treatment follows <code>2e</code>; only what is in it differs. Revisit once there is data behind any of it.',
+            tags: ['arch:web'],
+          },
+          {
+            id: 'settings-rail',
+            text: "Settings adds a second 186px rail beside the shell's, so the content column starts 372px in. Settle it with the narrow-screen nav shape.",
+            tags: ['arch:web'],
+          },
+          {
+            id: 'use-no-memo',
+            text: "<code>Shell</code> in <code>app/(shell)/_layout.tsx</code> opts out of React Compiler with <code>'use no memo'</code> - without it the memoised subtree swallows every navigation. Drop the directive when expo-router's headless tabs survive the compiler.",
+            tags: ['arch:web'],
+          },
+          {
+            id: 'windows-router-types',
+            text: "On Windows the dev server corrupts <code>.expo/types/router.d.ts</code> for any file created outside <code>src/app</code> while it runs - expo-router's watch handler tests a backslash path against <code>'../'</code>. Restart it before trusting <code>npm run typecheck</code>.",
+            tags: ['arch:metro', 'arch:devbox'],
+          },
+          { id: 'eas', text: 'EAS build configuration for iOS/Android.', tags: ['arch:native'] },
+          {
+            id: 'native-api-url',
+            text: 'Set <code>EXPO_PUBLIC_API_URL</code> to the deployed origin for native builds - they have no <code>window.location</code> to fall back to.',
+            tags: ['arch:native', 'arch:domain'],
+          },
+        ],
+      };
+
+      // =====================================================================
+      // RENDERING
+      // =====================================================================
+
+      const TABS = [
+        { id: 'architecture', label: 'Architecture' },
+        { id: 'database', label: 'Database' },
+        { id: 'planned', label: 'Planned' },
+      ];
+
+      const ARCH_BY_ID = Object.fromEntries(ARCH_NODES.map((n) => [n.id, n]));
+      const EDGE_BY_ID = Object.fromEntries(ARCH_EDGES.map((e) => [e.id, e]));
+      const FLOW_BY_ID = Object.fromEntries(FLOWS.map((f) => [f.id, f]));
+      const TABLE_BY_ID = Object.fromEntries(TABLES.map((t) => [t.id, t]));
+      const PLANNED_ITEMS = [
+        ...PLANNED.nextUp.flatMap((b, i) =>
+          b.items.map((it) => ({ ...it, where: `Next up ${i + 1}` })),
+        ),
+        ...PLANNED.later.map((it) => ({ ...it, where: 'Later' })),
+      ];
+
+      const inMode = (item, mode) => !item.modes || item.modes.includes(mode);
+      const variant = (n, mode) => (mode === 'local' && n.local ? { ...n, ...n.local } : n);
+      const raw = (s) => ({ __html: s });
+
+      function tagLabel(tag) {
+        const [kind, id] = tag.split(':');
+        if (kind === 'db') return `${id} table`;
+        return ARCH_BY_ID[id]?.title ?? id;
+      }
+      function tagHref(tag) {
+        const [kind, id] = tag.split(':');
+        return kind === 'db' ? `#database/${id}` : `#architecture/${id}`;
+      }
+      const plannedFor = (tag) => PLANNED_ITEMS.filter((it) => it.tags.includes(tag));
+      function srcHref(path) {
+        const dir = path.endsWith('/');
+        return `${REPO}/${dir ? 'tree' : 'blob'}/develop/${path.replace(/\/$/, '')}`;
+      }
+
+      // ---- Theme ------------------------------------------------------------
+
+      function hexToRgba(hex, alpha) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+      }
+      /** Mixes hex colour `b` into `a` by `t` (0 to 1), returning hex. */
+      function mix(a, b, t) {
+        const ca = parseInt(a.slice(1), 16);
+        const cb = parseInt(b.slice(1), 16);
+        const ch = (shift) => {
+          const x = (ca >> shift) & 255;
+          const y = (cb >> shift) & 255;
+          return Math.round(x + (y - x) * t);
+        };
+        return '#' + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+      }
+
+      /** A palette plus the per-kind colours, for one mode. */
+      function buildTheme(mode) {
+        const p = PALETTES[mode];
+        const dark = mode === 'dark';
+        const kinds = {};
+        for (const [k, v] of Object.entries(KINDS)) {
+          const fg = v[mode];
+          kinds[k] = {
+            fg,
+            fill: mix(p.canvas, fg, dark ? 0.2 : 0.13),
+            line: mix(p.canvas, fg, dark ? 0.42 : 0.34),
+            rule: mix(p.canvas, fg, dark ? 0.25 : 0.19),
+            zone: mix(p.canvas, fg, dark ? 0.06 : 0.05),
+            zline: mix(p.canvas, fg, dark ? 0.34 : 0.3),
+          };
+        }
+        return {
+          ...p,
+          mode,
+          kinds,
+          edge: mix(p.canvas, p.text, dark ? 0.4 : 0.34),
+          shadow: dark
+            ? '0 1px 2px rgba(0,0,0,.45), 0 4px 14px rgba(0,0,0,.25)'
+            : '0 1px 2px rgba(42,29,32,.08), 0 3px 10px rgba(42,29,32,.06)',
+          shadowLg: dark ? '0 18px 50px rgba(0,0,0,.6)' : '0 16px 44px rgba(42,29,32,.18)',
+        };
+      }
+      const THEMES = { light: buildTheme('light'), dark: buildTheme('dark') };
+
+      function applyTheme(mode) {
+        const t = THEMES[mode];
+        const root = document.documentElement;
+        for (const k of Object.keys(PALETTES[mode])) root.style.setProperty(`--${k}`, t[k]);
+        for (const [k, c] of Object.entries(t.kinds)) {
+          root.style.setProperty(`--kind-${k}`, c.fg);
+          root.style.setProperty(`--kind-${k}-fill`, c.fill);
+          root.style.setProperty(`--kind-${k}-line`, c.line);
+          root.style.setProperty(`--kind-${k}-rule`, c.rule);
+          root.style.setProperty(`--kind-${k}-zone`, c.zone);
+          root.style.setProperty(`--kind-${k}-zline`, c.zline);
+        }
+        root.style.setProperty('--shadow', t.shadow);
+        root.style.setProperty('--shadow-lg', t.shadowLg);
+        root.style.colorScheme = mode;
+        root.dataset.theme = mode;
+      }
+
+      /** The CSS variables a box reads its colours from. */
+      function kindStyle(kind) {
+        if (!kind) return undefined;
+        return {
+          '--k': `var(--kind-${kind})`,
+          '--kf': `var(--kind-${kind}-fill)`,
+          '--kl': `var(--kind-${kind}-line)`,
+          '--kr': `var(--kind-${kind}-rule)`,
+          '--kz': `var(--kind-${kind}-zone)`,
+          '--kzl': `var(--kind-${kind}-zline)`,
+        };
+      }
+      const tableKind = (t) => (t.kind === 'app' ? 'app' : 'auth');
+      function tagKind(tag) {
+        const [kind, id] = tag.split(':');
+        return kind === 'db' ? tableKind(TABLE_BY_ID[id]) : ARCH_BY_ID[id]?.kind;
+      }
+      function initialTheme() {
+        const saved = localStorage.getItem('docs-theme');
+        if (saved === 'light' || saved === 'dark') return saved;
+        return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      applyTheme(initialTheme());
+
+      // ---- Routing ----------------------------------------------------------
+
+      function parseHash() {
+        const value = decodeURIComponent(location.hash.replace(/^#/, ''));
+        const [tab, ...rest] = value.split('/');
+        return {
+          tab: TABS.some((t) => t.id === tab) ? tab : 'architecture',
+          sel: rest.join('/') || null,
+        };
+      }
+      function hashFor(tab, sel) {
+        return '#' + tab + (sel ? '/' + sel : '');
+      }
+
+      // ---- Shared pieces ----------------------------------------------------
+
+      const SIDES = [
+        ['t', Position.Top],
+        ['r', Position.Right],
+        ['b', Position.Bottom],
+        ['l', Position.Left],
+      ];
+      /** Three handles per side: the middle, and -a / -b at 30% and 70%. */
+      const SPOTS = [
+        ['', '50%'],
+        ['-a', '30%'],
+        ['-b', '70%'],
+      ];
+      function SideHandles() {
+        return SIDES.flatMap(([side, pos]) =>
+          SPOTS.map(([suffix, at]) => {
+            const id = side + suffix;
+            const style = side === 't' || side === 'b' ? { left: at } : { top: at };
+            return h`<${Fragment} key=${id}>
+              <${Handle} type="source" position=${pos} id=${id} style=${style} isConnectable=${false} />
+              <${Handle} type="target" position=${pos} id=${id} style=${style} isConnectable=${false} />
+            <//>`;
+          }),
+        );
+      }
+
+      function Where({ items }) {
+        if (!items?.length) return null;
+        return h`<section>
+          <h3>Where it lives</h3>
+          <ul className="where">
+            ${items.map(
+              (w, i) => h`<li key=${i}>
+                ${
+                  w.p
+                    ? h`<a href=${srcHref(w.p)} target="_blank" rel="noreferrer"><code>${w.p}</code></a>${w.note ? h` <span className="muted">${w.note}</span>` : null}`
+                    : w.dash
+                      ? h`<span className="muted">Dashboard: </span><span dangerouslySetInnerHTML=${raw(w.dash)} />`
+                      : h`<a href=${w.url} target="_blank" rel="noreferrer">${w.label}</a>`
+                }
+              </li>`,
+            )}
+          </ul>
+        </section>`;
+      }
+
+      function Change({ items, title = 'Changing it' }) {
+        if (!items?.length) return null;
+        return h`<section>
+          <h3>${title}</h3>
+          <ul className="list prose">
+            ${items.map((c, i) => h`<li key=${i} dangerouslySetInnerHTML=${raw(c)} />`)}
+          </ul>
+        </section>`;
+      }
+
+      function PlannedSection({ tag }) {
+        const items = plannedFor(tag);
+        if (!items.length) return null;
+        return h`<section>
+          <h3>Planned work</h3>
+          <ul className="where planned-list">
+            ${items.map(
+              (it) => h`<li key=${it.id}>
+                <span className="eyebrow">${it.where}</span><br />
+                <a href=${'#planned/' + it.id} dangerouslySetInnerHTML=${raw(it.text)} />
+              </li>`,
+            )}
+          </ul>
+        </section>`;
+      }
+
+      /** The details drawer: a sticky bar with the eyebrow and Close, then content. */
+      function Drawer({ eyebrow, kind, onClose, children }) {
+        return h`<aside className="panel" style=${kindStyle(kind)}>
+          <div className="panel-bar">
+            <span className="eyebrow">${eyebrow}</span>
+            <button className="textbtn" onClick=${onClose}>Close</button>
+          </div>
+          ${children}
+        </aside>`;
+      }
+
+      function Toggle({ value, options, onChange }) {
+        return h`<div className="seg">
+          ${options.map(
+            ([v, label]) =>
+              h`<button key=${v} className=${value === v ? 'on' : ''} onClick=${() => onChange(v)}>${label}</button>`,
+          )}
+        </div>`;
+      }
+
+      /**
+       * Fits nodes into the part of the canvas the toolbar and the drawer leave
+       * free. Computed by hand: React Flow's own fitView ignores per-side
+       * padding when it is given a list of nodes.
+       */
+      function fitInto(rf, ids, { drawerOpen, gap, maxZoom, duration }) {
+        const box = document.querySelector('.react-flow')?.getBoundingClientRect();
+        const nodes = ids ?? rf.getNodes().filter((n) => !n.hidden);
+        if (!box || !nodes.length) return;
+        const b = rf.getNodesBounds(nodes);
+        const pad = { top: gap + 90, right: gap + (drawerOpen ? 440 : 0), bottom: gap, left: gap };
+        const w = Math.max(box.width - pad.left - pad.right, 200);
+        const h = Math.max(box.height - pad.top - pad.bottom, 200);
+        const zoom = Math.max(0.2, Math.min(maxZoom, w / b.width, h / b.height));
+        rf.setViewport(
+          {
+            x: pad.left + (w - b.width * zoom) / 2 - b.x * zoom,
+            y: pad.top + (h - b.height * zoom) / 2 - b.y * zoom,
+            zoom,
+          },
+          { duration },
+        );
+      }
+
+      /**
+       * Fits the view on load and when the hash changes: onto the selected node,
+       * or the whole diagram. It waits until React Flow has measured the nodes.
+       */
+      function useFocus({ focusKey, targets, drawerOpen }) {
+        const rf = useReactFlow();
+        const ready = useNodesInitialized();
+        useEffect(() => {
+          if (!ready) return;
+          const timer = setTimeout(() => {
+            if (targets?.length) {
+              fitInto(rf, targets, { drawerOpen, gap: 40, maxZoom: 1, duration: 450 });
+            } else {
+              fitInto(rf, null, { drawerOpen, gap: 24, maxZoom: 1.2, duration: 300 });
+            }
+          }, 60);
+          return () => clearTimeout(timer);
+          // Only a new key moves the view. Clicks inside the diagram do not.
+        }, [ready, focusKey]);
+      }
+
+      // ---- Architecture -----------------------------------------------------
+
+      const ArchCtx = createContext(null);
+
+      function ArchNode({ id }) {
+        const ui = useContext(ArchCtx);
+        const v = variant(ARCH_BY_ID[id], ui.mode);
+        const cls = ['anode', v.dashed && 'dashed', ui.stateOf(id)].filter(Boolean).join(' ');
+        return h`<div className=${cls} style=${kindStyle(v.kind)}>
+          <${SideHandles} />
+          <div className="eyebrow">${v.eyebrow}</div>
+          <div className="t">${v.title}</div>
+          <div className="s" dangerouslySetInnerHTML=${raw(v.summary)} />
+        </div>`;
+      }
+
+      function ZoneNode({ id }) {
+        const ui = useContext(ArchCtx);
+        const v = variant(ARCH_BY_ID[id], ui.mode);
+        const cls = ['zone', v.dashed && 'dashed', ui.stateOf(id)].filter(Boolean).join(' ');
+        return h`<div className=${cls} style=${kindStyle(v.kind)}>
+          <${SideHandles} />
+          <div className="zl eyebrow">${v.title}</div>
+        </div>`;
+      }
+
+      const ARCH_NODE_TYPES = { arch: ArchNode, zone: ZoneNode };
+
+      function buildArchNodes(mode) {
+        return ARCH_NODES.map((n) => {
+          const parent = n.parent ? ARCH_BY_ID[n.parent] : null;
+          return {
+            id: n.id,
+            type: n.zone ? 'zone' : 'arch',
+            position: { x: n.x - (parent?.x ?? 0), y: n.y - (parent?.y ?? 0) },
+            parentId: n.parent,
+            extent: n.parent ? 'parent' : undefined,
+            draggable: !n.zone,
+            hidden: !inMode(n, mode),
+            data: {},
+            style: n.zone ? { width: n.w, height: n.h } : undefined,
+          };
+        });
+      }
+
+      /** Which nodes and edges stand out, for the current selection or flow. */
+      function archHighlight({ mode, nodeSel, edgeSel, flow, hover }) {
+        const edges = ARCH_EDGES.filter(
+          (e) => inMode(e, mode) && inMode(ARCH_BY_ID[e.s], mode) && inMode(ARCH_BY_ID[e.t], mode),
+        );
+        const litEdges = new Map();
+        const litNodes = new Set();
+        let dim = false;
+        if (flow) {
+          dim = true;
+          flow.steps.forEach((s, i) => {
+            if (s.e) {
+              const e = EDGE_BY_ID[s.e];
+              litEdges.set(s.e, [...(litEdges.get(s.e) ?? []), i + 1]);
+              litNodes.add(e.s).add(e.t);
+            }
+            if (s.n) litNodes.add(s.n);
+          });
+        } else if (edgeSel) {
+          const e = EDGE_BY_ID[edgeSel];
+          dim = true;
+          litEdges.set(e.id, null);
+          litNodes.add(e.s).add(e.t);
+        } else if (nodeSel || hover) {
+          const id = nodeSel ?? hover;
+          const zone = ARCH_BY_ID[id].zone;
+          dim = !!nodeSel && !zone;
+          litNodes.add(id);
+          for (const e of edges) {
+            if (e.s === id || e.t === id) {
+              litEdges.set(e.id, null);
+              litNodes.add(e.s).add(e.t);
+            }
+          }
+        }
+        return { edges, litEdges, litNodes, dim };
+      }
+
+      function ArchDiagram({ pal, sel, select, mode, setMode, focusKey, stepHover, drawerOpen }) {
+        const [nodes, setNodes, onNodesChange] = useNodesState(buildArchNodes(mode));
+        const [hover, setHover] = useState(null);
+        const [edgeHover, setEdgeHover] = useState(null);
+
+        const flow = sel?.startsWith('flow:') ? FLOW_BY_ID[sel.slice(5)] : null;
+        const edgeSel = sel?.startsWith('edge:') && EDGE_BY_ID[sel.slice(5)] ? sel.slice(5) : null;
+        const nodeSel = sel && ARCH_BY_ID[sel] ? sel : null;
+
+        useEffect(() => {
+          setNodes((ns) => ns.map((n) => ({ ...n, hidden: !inMode(ARCH_BY_ID[n.id], mode) })));
+        }, [mode, setNodes]);
+
+        const hl = useMemo(
+          () => archHighlight({ mode, nodeSel, edgeSel, flow, hover }),
+          [mode, nodeSel, edgeSel, flow, hover],
+        );
+
+        const focusTargets = flow
+          ? [...hl.litNodes]
+          : edgeSel
+            ? [EDGE_BY_ID[edgeSel].s, EDGE_BY_ID[edgeSel].t]
+            : nodeSel
+              ? [nodeSel]
+              : null;
+        useFocus({ focusKey, targets: focusTargets, drawerOpen });
+
+        const stepEdge = flow && stepHover != null ? flow.steps[stepHover]?.e : null;
+        const stepNode = flow && stepHover != null ? flow.steps[stepHover]?.n : null;
+
+        const ctx = useMemo(
+          () => ({
+            mode,
+            stateOf(id) {
+              if (id === nodeSel || id === stepNode) return 'sel';
+              if (ARCH_BY_ID[id].zone) return '';
+              if (hl.litNodes.has(id)) return hl.dim ? 'lit' : '';
+              return hl.dim ? 'dim' : '';
+            },
+          }),
+          [mode, nodeSel, stepNode, hl],
+        );
+
+        const edges = hl.edges.map((e) => {
+          const lit = hl.litEdges.has(e.id);
+          const focus = e.id === stepEdge;
+          const dim = hl.dim && !lit;
+          const color = lit ? pal.accent : pal.edge;
+          const steps = hl.litEdges.get(e.id);
+          // Text labels would sit on top of neighbouring boxes, so only the line
+          // under the pointer, or the selected one, carries one. The node panel
+          // lists them all.
+          const label = steps
+            ? steps.join(', ')
+            : e.id === edgeHover || e.id === edgeSel
+              ? edgeLabel(e, mode)
+              : undefined;
+          return {
+            id: e.id,
+            source: e.s,
+            target: e.t,
+            sourceHandle: e.sh ?? 'r',
+            targetHandle: e.th ?? 'l',
+            type: 'smoothstep',
+            pathOptions: { borderRadius: 10, offset: e.offset ?? 20, stepPosition: e.step ?? 0.5 },
+            label,
+            labelStyle: {
+              fill: lit ? pal.text : pal.secondary,
+              fontSize: 11,
+              fontFamily: 'DM Sans',
+              fontWeight: 500,
+            },
+            labelBgStyle: { fill: pal.canvas },
+            labelBgPadding: [6, 3],
+            labelBgBorderRadius: 4,
+            zIndex: lit ? 10 : 0,
+            style: {
+              stroke: color,
+              strokeWidth: focus ? 3 : lit ? 2 : 1.25,
+              strokeDasharray: e.dash ? '5 4' : undefined,
+              opacity: dim ? 0.15 : 1,
+              transition: 'opacity .2s',
+            },
+            markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+          };
+        });
+
+        return h`<${ArchCtx.Provider} value=${ctx}>
+          <${ReactFlow}
+            nodes=${nodes}
+            edges=${edges}
+            nodeTypes=${ARCH_NODE_TYPES}
+            onNodesChange=${onNodesChange}
+            onNodeClick=${(_, n) => select(n.id)}
+            onEdgeClick=${(_, e) => select('edge:' + e.id)}
+            onPaneClick=${() => select(flow ? sel : null)}
+            onNodeMouseEnter=${(_, n) => setHover(n.id)}
+            onNodeMouseLeave=${() => setHover(null)}
+            onEdgeMouseEnter=${(_, e) => setEdgeHover(e.id)}
+            onEdgeMouseLeave=${() => setEdgeHover(null)}
+            nodesConnectable=${false}
+            deleteKeyCode=${null}
+            colorMode=${pal.mode}
+            minZoom=${0.2}
+            maxZoom=${2}
+          >
+            <${Background} gap=${22} size=${1.2} color=${pal.hairline} />
+            <${Controls} showInteractive=${false} position="bottom-left" />
+            <${Panel} position="top-left">
+              <div className="toolbar">
+                <div className="tb-row">
+                <span className="eyebrow">Mode</span>
+                <${Toggle}
+                  value=${mode}
+                  options=${[
+                    ['prod', 'Production'],
+                    ['local', 'Local'],
+                  ]}
+                  onChange=${(m) => {
+                    setMode(m);
+                    if (flow || (nodeSel && !inMode(ARCH_BY_ID[nodeSel], m))) select(null);
+                  }}
+                />
+                <span className="eyebrow">Flow</span>
+                <select
+                  className="pick"
+                  value=${flow?.id ?? ''}
+                  onChange=${(ev) => select(ev.target.value ? 'flow:' + ev.target.value : null, true)}
+                >
+                  <option value="">None</option>
+                  ${FLOWS.map((f) => h`<option key=${f.id} value=${f.id}>${f.title}</option>`)}
+                </select>
+                </div>
+                <div className="tb-row legend">
+                  ${['client', 'worker', 'cloudflare', 'outside', 'dev'].map(
+                    (k) => h`<span key=${k} className="key" style=${kindStyle(k)}>
+                      <i className="swatch"></i>${KINDS[k].label}
+                    </span>`,
+                  )}
+                </div>
+              </div>
+            <//>
+          <//>
+        <//>`;
+      }
+
+      const edgeLabel = (e, mode) => (mode === 'local' && e.labelLocal ? e.labelLocal : e.label);
+
+      /** The lines into and out of a node, in the current mode. */
+      function ConnectionsSection({ id, mode }) {
+        const edges = ARCH_EDGES.filter(
+          (e) =>
+            (e.s === id || e.t === id) &&
+            inMode(e, mode) &&
+            inMode(ARCH_BY_ID[e.s], mode) &&
+            inMode(ARCH_BY_ID[e.t], mode),
+        );
+        if (!edges.length) return null;
+        return h`<section>
+          <h3>Connections</h3>
+          <table className="grid">
+            <tbody>
+              ${edges.map((e) => {
+                const out = e.s === id;
+                const other = ARCH_BY_ID[out ? e.t : e.s];
+                return h`<tr key=${e.id}>
+                  <td className="nowrap">
+                    <span className="muted">${out ? 'to' : 'from'}</span>${' '}
+                    <a href=${'#architecture/edge:' + e.id}>${other.title}</a>
+                  </td>
+                  <td><b>${edgeLabel(e, mode)}</b><br /><span className="muted">${e.desc}</span></td>
+                </tr>`;
+              })}
+            </tbody>
+          </table>
+        </section>`;
+      }
+
+      function ArchPanel({ sel, select, mode, stepHover, setStepHover, onClose }) {
+        const flow = sel?.startsWith('flow:') ? FLOW_BY_ID[sel.slice(5)] : null;
+        const edge = sel?.startsWith('edge:') ? EDGE_BY_ID[sel.slice(5)] : null;
+        const node = sel && ARCH_BY_ID[sel] ? variant(ARCH_BY_ID[sel], mode) : null;
+
+        if (flow) {
+          return h`<${Drawer} eyebrow="Request flow" onClose=${onClose}>
+            <h2>${flow.title}</h2>
+            <p className="lede">${flow.intro}</p>
+            <section>
+              <h3>Steps</h3>
+              <ol className="steps" onMouseLeave=${() => setStepHover(null)}>
+                ${flow.steps.map(
+                  (
+                    s,
+                    i,
+                  ) => h`<li key=${i} className=${stepHover === i ? 'on' : ''} onMouseEnter=${() => setStepHover(i)}>
+                    <div>
+                      <div className="eyebrow">${s.e ? `${ARCH_BY_ID[EDGE_BY_ID[s.e].s].title} -> ${ARCH_BY_ID[EDGE_BY_ID[s.e].t].title}` : ARCH_BY_ID[s.n].title}</div>
+                      <div dangerouslySetInnerHTML=${raw(s.t)} />
+                    </div>
+                  </li>`,
+                )}
+              </ol>
+              <p className="hint" style=${{ marginTop: '12px' }}>Hover a step to pick it out in the diagram. The numbers on the lines are the step numbers.</p>
+            </section>
+            <section>
+              <button className="textbtn" onClick=${() => select(null)}>Clear the flow</button>
+            </section>
+          <//>`;
+        }
+
+        if (edge) {
+          const from = ARCH_BY_ID[edge.s];
+          const to = ARCH_BY_ID[edge.t];
+          return h`<${Drawer} eyebrow=${'Connection: ' + edgeLabel(edge, mode)} kind=${from.kind} onClose=${onClose}>
+            <h2>${from.title} -> ${to.title}</h2>
+            <p className="lede">${edge.desc}</p>
+            <section>
+              <h3>Ends</h3>
+              <ul className="where">
+                <li><a href=${'#architecture/' + from.id}>${from.title}</a></li>
+                <li><a href=${'#architecture/' + to.id}>${to.title}</a></li>
+              </ul>
+            </section>
+          <//>`;
+        }
+
+        if (node) {
+          return h`<${Drawer} eyebrow=${node.eyebrow} kind=${node.kind} onClose=${onClose}>
+            <h2>${node.title}</h2>
+            <p className="lede" dangerouslySetInnerHTML=${raw(node.summary)} />
+            <section>
+              <h3>What it is</h3>
+              <div className="prose" dangerouslySetInnerHTML=${raw(node.what)} />
+            </section>
+            ${node.extra === 'routes' && h`<${RoutesSection} />`}
+            ${node.extra === 'config' && h`<${ConfigSection} />`}
+            ${node.extra === 'commands' && h`<${CommandsSection} />`}
+            <${ConnectionsSection} id=${node.id} mode=${mode} />
+            <${Where} items=${node.where} />
+            <${Change} items=${node.change} />
+            <${PlannedSection} tag=${'arch:' + node.id} />
+          <//>`;
+        }
+
+        return h`<${Drawer} eyebrow="Architecture" onClose=${onClose}>
+          <h2>How it fits together</h2>
+          <p className="lede">An Expo app and its API, deployed to Cloudflare as one Worker. The Worker serves the web export as static assets and handles <code>/api/*</code> itself, with D1 for storage.</p>
+          <section>
+            <h3>Request flows</h3>
+            <ul className="flows">
+              ${FLOWS.map(
+                (f) => h`<li key=${f.id}>
+                  <button onClick=${() => select('flow:' + f.id, true)}>
+                    <div className="ft">${f.title}</div>
+                    <div className="fd">${f.intro}</div>
+                  </button>
+                </li>`,
+              )}
+            </ul>
+          </section>
+          <section className="prose">
+            <h3>Reading the diagram</h3>
+            <ul>
+              <li>Click a box for what it is, where it lives and how to change it. Click a line for what travels along it.</li>
+              <li>Arrows point from the caller to what it calls. Dashed lines mean "imported by": code, not traffic.</li>
+              <li><b>Production</b> shows the deployed setup. <b>Local</b> shows <code>npm run dev</code> and <code>npm run dev:api</code> on your machine.</li>
+              <li>Drag boxes to make room, scroll or pinch to zoom, drag the background to pan.</li>
+            </ul>
+          </section>
+          <section className="prose">
+            <h3>Where Cloudflare is configured</h3>
+            <ul>
+              <li>Bindings and plain vars live in <code>wrangler.jsonc</code>, never the dashboard. <code>wrangler deploy</code> overwrites dashboard-set values.</li>
+              <li>Secrets, the D1 database, the Git connection and custom domains are set up by hand in the dashboard.</li>
+              <li>Migrations stay on the CLI, because they are generated from <code>schema.ts</code> and versioned with the code.</li>
+            </ul>
+          </section>
+        <//>`;
+      }
+
+      function RoutesSection() {
+        return h`<section>
+          <h3>Routes</h3>
+          <table className="grid">
+            <thead><tr><th>Route</th><th>Guard</th><th>Purpose</th></tr></thead>
+            <tbody>
+              ${ROUTES.map(
+                ([m, p, g, d]) => h`<tr key=${m + p}>
+                  <td className="nowrap"><span className="mark">${m}</span><br /><code>${p}</code></td>
+                  <td>${g}</td>
+                  <td dangerouslySetInnerHTML=${raw(d)} />
+                </tr>`,
+              )}
+            </tbody>
+          </table>
+          <p className="hint" style=${{ marginTop: '10px' }}>Any other <code>/api/*</code> path is a JSON 404. Everything else is the web build.</p>
+        </section>`;
+      }
+
+      function ConfigSection() {
+        return h`<section>
+          <h3>What is set</h3>
+          <table className="grid">
+            <thead><tr><th>Name</th><th>Kind</th><th>What for</th></tr></thead>
+            <tbody>
+              ${CONFIG.map(
+                ([n, k, d]) => h`<tr key=${n}>
+                  <td><code>${n}</code></td>
+                  <td>${k}</td>
+                  <td>${d}</td>
+                </tr>`,
+              )}
+            </tbody>
+          </table>
+          <p className="hint" style=${{ marginTop: '10px' }}>The web bundle has its own build-time values in <code>apps/mobile/.env.*</code>, all <code>EXPO_PUBLIC_</code> and public.</p>
+        </section>`;
+      }
+
+      function CommandsSection() {
+        return h`<section>
+          <h3>Commands</h3>
+          <table className="grid">
+            <tbody>
+              ${COMMANDS.map(
+                ([c, d]) => h`<tr key=${c}>
+                  <td className="nowrap"><code>${c}</code></td>
+                  <td>${d}</td>
+                </tr>`,
+              )}
+            </tbody>
+          </table>
+        </section>`;
+      }
+
+      function ArchTab({ pal, sel, navigate, focusTick }) {
+        const [mode, setMode] = useState('prod');
+        const [localTick, setLocalTick] = useState(0);
+        const [stepHover, setStepHover] = useState(null);
+        const [overview, setOverview] = useState(false);
+
+        // A node that only exists in Local mode, opened by a link, switches mode.
+        useEffect(() => {
+          const n = sel && ARCH_BY_ID[sel];
+          if (n && !inMode(n, mode)) setMode(n.modes[0]);
+          if (sel?.startsWith('flow:')) setMode('prod');
+          setStepHover(null);
+        }, [sel]);
+
+        const select = useCallback(
+          (next, refocus = false) => {
+            navigate('architecture', next);
+            if (refocus) setLocalTick((t) => t + 1);
+          },
+          [navigate],
+        );
+
+        const open = !!sel || overview;
+        const close = () => {
+          setOverview(false);
+          select(null);
+        };
+
+        return h`<div className="main">
+          <div className="stage">
+            <${ReactFlowProvider}>
+              <${ArchDiagram}
+                pal=${pal}
+                sel=${sel}
+                select=${select}
+                mode=${mode}
+                setMode=${setMode}
+                focusKey=${focusTick + ':' + localTick}
+                stepHover=${stepHover}
+                drawerOpen=${open}
+              />
+            <//>
+          </div>
+          ${!open && h`<button className="stage-btn" onClick=${() => setOverview(true)}>Overview</button>`}
+          ${
+            open &&
+            h`<${ArchPanel}
+              sel=${sel}
+              select=${select}
+              mode=${mode}
+              stepHover=${stepHover}
+              setStepHover=${setStepHover}
+              onClose=${close}
+            />`
+          }
+        </div>`;
+      }
+
+      // ---- Database ---------------------------------------------------------
+
+      const DbCtx = createContext(null);
+
+      function TableNode({ id }) {
+        const ui = useContext(DbCtx);
+        const t = TABLE_BY_ID[id];
+        const cls = ['tnode', ui.stateOf(id)].filter(Boolean).join(' ');
+        return h`<div className=${cls} style=${kindStyle(tableKind(t))}>
+          <div className="th">
+            <div className="eyebrow">${t.kind === 'app' ? 'Application' : 'better-auth'}</div>
+            <div className="tt">${t.id}</div>
+          </div>
+          ${t.columns.map((c) => {
+            const key = `${t.id}.${c.name}`;
+            const rowCls = ['trow', c.null && 'null', ui.colState(key)].filter(Boolean).join(' ');
+            return h`<div
+              key=${c.name}
+              className=${rowCls}
+              onClick=${(ev) => {
+                ev.stopPropagation();
+                ui.select(key);
+              }}
+            >
+              <${Handle} type="source" position=${Position.Left} id=${c.name + ':l'} isConnectable=${false} />
+              <${Handle} type="target" position=${Position.Left} id=${c.name + ':l'} isConnectable=${false} />
+              <${Handle} type="source" position=${Position.Right} id=${c.name + ':r'} isConnectable=${false} />
+              <${Handle} type="target" position=${Position.Right} id=${c.name + ':r'} isConnectable=${false} />
+              <span className="marks">${keyMarks(c)}</span>
+              <span className="n">${ui.names === 'sql' ? c.name : c.prop}</span>
+              <span className="ty">${c.type}${c.null ? '?' : ''}</span>
+            </div>`;
+          })}
+        </div>`;
+      }
+
+      function keyMarks(c) {
+        const marks = [];
+        if (c.pk) marks.push(h`<span key="pk" className="mark pk">PK</span>`);
+        if (c.fk) marks.push(h`<span key="fk" className="mark">FK</span>`);
+        if (c.uk) marks.push(h`<span key="uk" className="mark">UK</span>`);
+        return marks;
+      }
+
+      function DbZone({ id }) {
+        const z = DB_ZONES.find((x) => x.id === id);
+        return h`<div className="zone" style=${{ ...kindStyle(z.kind), cursor: 'default' }}>
+          <div className="zl eyebrow">${z.title}</div>
+        </div>`;
+      }
+
+      const DB_NODE_TYPES = { table: TableNode, dbzone: DbZone };
+
+      function buildDbNodes() {
+        return [
+          ...DB_ZONES.map((z) => ({
+            id: z.id,
+            type: 'dbzone',
+            position: { x: z.x, y: z.y },
+            draggable: false,
+            selectable: false,
+            data: {},
+            style: { width: z.w, height: z.h },
+          })),
+          ...TABLES.map((t) => {
+            const z = DB_ZONES.find((x) => x.id === t.zone);
+            return {
+              id: t.id,
+              type: 'table',
+              parentId: z.id,
+              extent: 'parent',
+              position: { x: t.x - z.x, y: t.y - z.y },
+              data: {},
+            };
+          }),
+        ];
+      }
+
+      /** One edge per foreign key, child column to parent column. */
+      const DB_EDGES = TABLES.flatMap((t) =>
+        t.columns
+          .filter((c) => c.fk)
+          .map((c) => {
+            const [pt, pc] = c.fk.split('.');
+            return {
+              id: `${t.id}.${c.name}`,
+              source: t.id,
+              target: pt,
+              sourceHandle: `${c.name}:${t.side}`,
+              targetHandle: `${pc}:${t.side === 'r' ? 'l' : 'r'}`,
+              from: `${t.id}.${c.name}`,
+              to: c.fk,
+            };
+          }),
+      );
+
+      function DbDiagram({ pal, sel, select, names, focusKey, drawerOpen }) {
+        const [nodes, , onNodesChange] = useNodesState(buildDbNodes());
+        const [hover, setHover] = useState(null);
+        const [tableSel, colSel] = sel ? sel.split('.') : [null, null];
+        const colKey = colSel ? `${tableSel}.${colSel}` : null;
+
+        useFocus({
+          focusKey,
+          drawerOpen,
+          targets: tableSel && TABLE_BY_ID[tableSel] ? [tableSel] : null,
+        });
+
+        const lit = (e) => {
+          if (colKey) return e.from === colKey || e.to === colKey;
+          const t = tableSel ?? hover;
+          return t ? e.source === t || e.target === t : false;
+        };
+        const anyLit = !!(tableSel || hover);
+        const dimOthers = !!tableSel;
+
+        const litTables = new Set();
+        const relCols = new Set();
+        for (const e of DB_EDGES) {
+          if (lit(e)) {
+            litTables.add(e.source).add(e.target);
+            relCols.add(e.from).add(e.to);
+          }
+        }
+
+        const ctx = {
+          names,
+          select,
+          stateOf(id) {
+            if (id === tableSel) return 'sel';
+            if (!dimOthers || litTables.has(id)) return '';
+            return 'dim';
+          },
+          colState(key) {
+            if (key === colKey) return 'sel';
+            if (anyLit && relCols.has(key)) return 'rel';
+            return '';
+          },
+        };
+
+        const edges = DB_EDGES.map((e) => {
+          const on = lit(e);
+          const color = on ? pal.accent : pal.edge;
+          return {
+            ...e,
+            type: 'default',
+            label: on ? 'cascade' : undefined,
+            labelStyle: {
+              fill: pal.secondary,
+              fontSize: 11,
+              fontFamily: 'DM Sans',
+              fontWeight: 500,
+            },
+            labelBgStyle: { fill: pal.canvas },
+            labelBgPadding: [6, 3],
+            labelBgBorderRadius: 4,
+            zIndex: on ? 10 : 1,
+            style: {
+              stroke: color,
+              strokeWidth: on ? 2 : 1.25,
+              opacity: dimOthers && !on ? 0.2 : 1,
+            },
+          };
+        });
+
+        return h`<${DbCtx.Provider} value=${ctx}>
+          <${ReactFlow}
+            nodes=${nodes}
+            edges=${edges}
+            nodeTypes=${DB_NODE_TYPES}
+            onNodesChange=${onNodesChange}
+            onNodeClick=${(_, n) => select(TABLE_BY_ID[n.id] ? n.id : null)}
+            onEdgeClick=${(_, e) => select(e.from)}
+            onPaneClick=${() => select(null)}
+            onNodeMouseEnter=${(_, n) => TABLE_BY_ID[n.id] && setHover(n.id)}
+            onNodeMouseLeave=${() => setHover(null)}
+            nodesConnectable=${false}
+            deleteKeyCode=${null}
+            colorMode=${pal.mode}
+            minZoom=${0.2}
+            maxZoom=${2}
+          >
+            <${Background} gap=${22} size=${1.2} color=${pal.hairline} />
+            <${Controls} showInteractive=${false} position="bottom-left" />
+            <${Panel} position="top-left">
+              <div className="toolbar">
+                <div className="tb-row">
+                <span className="legend">
+                  <span><span className="mark pk">PK</span> primary key</span>
+                  <span><span className="mark">FK</span> foreign key</span>
+                  <span><span className="mark">UK</span> unique</span>
+                  <span>? nullable</span>
+                </span>
+                </div>
+              </div>
+            <//>
+          <//>
+        <//>`;
+      }
+
+      function DbPanel({ sel, select, names, onClose }) {
+        const [tableSel, colSel] = sel ? sel.split('.') : [null, null];
+        const t = TABLE_BY_ID[tableSel];
+
+        if (t) {
+          const auth = t.kind === 'better-auth';
+          return h`<${Drawer}
+            eyebrow=${auth ? 'Auth table - owned by better-auth' : 'Application table'}
+            kind=${tableKind(t)}
+            onClose=${onClose}
+          >
+            <h2>${t.id}</h2>
+            <p className="lede" dangerouslySetInnerHTML=${raw(t.summary)} />
+            <section>
+              <h3>Columns</h3>
+              <ul className="cols">
+                ${t.columns.map(
+                  (c) => h`<li
+                    key=${c.name}
+                    className=${c.name === colSel ? 'on' : ''}
+                    onClick=${() => select(c.name === colSel ? t.id : `${t.id}.${c.name}`)}
+                  >
+                    <div className="cn">
+                      <b>${names === 'sql' ? c.name : c.prop}</b>
+                      <span className="meta">${names === 'sql' ? c.prop : c.name}</span>
+                      <span className="marks">${keyMarks(c)}</span>
+                    </div>
+                    <div className="meta">
+                      ${c.type}${c.null ? ', nullable' : ', not null'}${c.def ? `, default ${c.def}` : ''}${c.fk ? `, -> ${c.fk}` : ''}
+                    </div>
+                    ${c.meaning && h`<div className="cm" dangerouslySetInnerHTML=${raw(c.meaning)} />`}
+                  </li>`,
+                )}
+              </ul>
+            </section>
+            ${
+              t.indexes.length > 0 &&
+              h`<section>
+                <h3>Keys and indexes</h3>
+                <ul className="list prose">${t.indexes.map((x, i) => h`<li key=${i} dangerouslySetInnerHTML=${raw(x)} />`)}</ul>
+              </section>`
+            }
+            ${
+              t.notes &&
+              h`<section>
+                <h3>Notes</h3>
+                <div className="prose" dangerouslySetInnerHTML=${raw(t.notes)} />
+              </section>`
+            }
+            <${Change} items=${auth ? AUTH_RULES : ['Follow the schema steps on the overview: click the empty canvas to see them.']} />
+            <section>
+              <h3>Migrations</h3>
+              <ul className="where">
+                ${t.migrations.map(
+                  (m) =>
+                    h`<li key=${m}><a href=${srcHref(`apps/api/migrations/${m}.sql`)} target="_blank" rel="noreferrer"><code>${m}</code></a></li>`,
+                )}
+              </ul>
+            </section>
+            <${PlannedSection} tag=${'db:' + t.id} />
+          <//>`;
+        }
+
+        return h`<${Drawer} eyebrow="Database" onClose=${onClose}>
+          <h2>The schema</h2>
+          <p className="lede">Everything the app stores lives in one Cloudflare D1 database, <code>autobourdain</code> (SQLite). <a href=${srcHref('apps/api/src/db/schema.ts')} target="_blank" rel="noreferrer"><code>schema.ts</code></a> is the source of truth, and this tab is updated in the same change as any edit to it.</p>
+          <section className="prose">
+            <h3>Two kinds of table</h3>
+            <ul>
+              <li><b>Auth tables</b> - <code>user</code>, <code>session</code>, <code>account</code>, <code>verification</code>. Owned by better-auth, which reads and writes them through its Drizzle adapter. <code>user.role</code> is the exception: it is ours.</li>
+              <li><b>Application tables</b> - everything else, owned by this app's own routes.</li>
+            </ul>
+          </section>
+          <section className="prose">
+            <h3>Conventions</h3>
+            <ul>
+              <li>Every table hanging off <code>user</code> deletes with it (<code>ON DELETE CASCADE</code>).</li>
+              <li>Timestamps are <code>integer</code> Unix seconds, read as <code>Date</code> through Drizzle's <code>timestamp</code> mode. Booleans are <code>integer</code> 0/1.</li>
+              <li>D1 holds the SQL column names, which the diagram shows. Code uses the Drizzle property names, given beside each column in a table's panel.</li>
+              <li>There are no CHECK constraints. Zod in the shared package is the gate on what gets written.</li>
+            </ul>
+          </section>
+          <section>
+            <h3>Auth table rules</h3>
+            <ul className="list prose">${AUTH_RULES.map((r, i) => h`<li key=${i} dangerouslySetInnerHTML=${raw(r)} />`)}</ul>
+          </section>
+          <section>
+            <h3>Changing the schema</h3>
+            <ol className="list prose">${SCHEMA_STEPS.map((r, i) => h`<li key=${i} dangerouslySetInnerHTML=${raw(r)} />`)}</ol>
+            <p className="hint">Never hand-edit a generated migration. They are versioned with the code, and <code>npm test</code> builds its database from the same files production does. Remote migrations run before a deploy, never after.</p>
+          </section>
+          <section>
+            <h3>Migrations</h3>
+            <table className="grid">
+              <tbody>
+                ${MIGRATIONS.map(
+                  ([m, d]) => h`<tr key=${m}>
+                    <td className="nowrap"><a href=${srcHref(`apps/api/migrations/${m}.sql`)} target="_blank" rel="noreferrer"><code>${m}</code></a></td>
+                    <td dangerouslySetInnerHTML=${raw(d)} />
+                  </tr>`,
+                )}
+              </tbody>
+            </table>
+          </section>
+          <section className="prose">
+            <h3>Reading the diagram</h3>
+            <ul>
+              <li>Click a table for its columns, keys, notes and migrations. Click a column to pick out its relation.</li>
+              <li>Lines run from each foreign key to the column it points at.</li>
+            </ul>
+          </section>
+        <//>`;
+      }
+
+      function DbTab({ pal, sel, navigate, focusTick }) {
+        // The diagram shows SQL column names. Each column's panel entry also
+        // gives the Drizzle property.
+        const names = 'sql';
+        const [overview, setOverview] = useState(false);
+        const select = useCallback((next) => navigate('database', next), [navigate]);
+        const open = !!sel || overview;
+        const close = () => {
+          setOverview(false);
+          select(null);
+        };
+        return h`<div className="main">
+          <div className="stage">
+            <${ReactFlowProvider}>
+              <${DbDiagram}
+                pal=${pal}
+                sel=${sel}
+                select=${select}
+                names=${names}
+                focusKey=${focusTick}
+                drawerOpen=${open}
+              />
+            <//>
+          </div>
+          ${!open && h`<button className="stage-btn" onClick=${() => setOverview(true)}>Overview</button>`}
+          ${open && h`<${DbPanel} sel=${sel} select=${select} names=${names} onClose=${close} />`}
+        </div>`;
+      }
+
+      // ---- Planned ----------------------------------------------------------
+
+      function PlannedItem({ item, hit }) {
+        const ref = useRef(null);
+        useEffect(() => {
+          if (hit) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, [hit]);
+        return h`<div ref=${ref} className=${'item' + (hit ? ' hit' : '')} id=${'item-' + item.id}>
+          <div className="box"></div>
+          <div>
+            <div dangerouslySetInnerHTML=${raw(item.text)} />
+            <div className="tags">
+              ${item.tags.map(
+                (tag) =>
+                  h`<a key=${tag} className="tag" style=${kindStyle(tagKind(tag))} href=${tagHref(tag)}>${tagLabel(tag)}</a>`,
+              )}
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function PlannedTab({ sel, focusTick }) {
+        return h`<div className="planned">
+          <div className="board">
+            <div className="board-head">
+              <h1>Planned work</h1>
+              <p>${PLANNED.intro} The tags link each item to the parts of the system it touches.</p>
+            </div>
+            <div className="board-cols">
+              <div>
+                <h2>Next up</h2>
+                <p className="col-note">${PLANNED.nextUpNote}</p>
+                ${PLANNED.nextUp.map(
+                  (b, i) => h`<div key=${i} className="block">
+                    <div className="block-head"><span className="num">${i + 1}</span><h3>${b.title}</h3></div>
+                    <div className="block-body" dangerouslySetInnerHTML=${raw(b.body)} />
+                    ${b.items.map((it) => h`<${PlannedItem} key=${it.id + focusTick} item=${it} hit=${sel === it.id} />`)}
+                  </div>`,
+                )}
+              </div>
+              <div>
+                <h2>Later</h2>
+                <p className="col-note">Unordered.</p>
+                <div className="block">
+                  ${PLANNED.later.map((it) => h`<${PlannedItem} key=${it.id + focusTick} item=${it} hit=${sel === it.id} />`)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- App --------------------------------------------------------------
+
+      function App() {
+        const [route, setRoute] = useState(parseHash);
+        const [focusTick, setFocusTick] = useState(0);
+        const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
+        const pal = THEMES[theme];
+
+        // Links and the back button move by hash, and re-centre the diagram.
+        useEffect(() => {
+          const onHash = () => {
+            setRoute(parseHash());
+            setFocusTick((t) => t + 1);
+          };
+          addEventListener('hashchange', onHash);
+          return () => removeEventListener('hashchange', onHash);
+        }, []);
+
+        // Clicks inside a tab only replace the hash, so they neither re-centre
+        // nor pile up in the history.
+        const navigate = useCallback((tab, sel) => {
+          history.replaceState(null, '', hashFor(tab, sel));
+          setRoute({ tab, sel });
+        }, []);
+
+        const flipTheme = () => {
+          const next = theme === 'dark' ? 'light' : 'dark';
+          localStorage.setItem('docs-theme', next);
+          applyTheme(next);
+          setTheme(next);
+        };
+
+        const props = { pal, sel: route.sel, navigate, focusTick };
+        return h`<div className="app">
+          <header className="masthead">
+            <div className="brand">
+              <span className="wordmark">autobourdain</span>
+              <span className="sub">documentation</span>
+            </div>
+            <nav className="tabs" role="tablist">
+              ${TABS.map(
+                (t) => h`<button
+                  key=${t.id}
+                  role="tab"
+                  aria-selected=${route.tab === t.id}
+                  onClick=${() => {
+                    location.hash = t.id;
+                  }}
+                >${t.label}</button>`,
+              )}
+            </nav>
+            <div className="tools">
+              <button className="textbtn" onClick=${flipTheme}>${theme === 'dark' ? 'Light' : 'Dark'} mode</button>
+              <a href=${REPO} target="_blank" rel="noreferrer">Source on GitHub</a>
+            </div>
+          </header>
+          ${route.tab === 'architecture' && h`<${ArchTab} key="a" ...${props} />`}
+          ${route.tab === 'database' && h`<${DbTab} key="d" ...${props} />`}
+          ${route.tab === 'planned' && h`<${PlannedTab} key="p" ...${props} />`}
+        </div>`;
+      }
+
+      createRoot(document.getElementById('root')).render(h`<${App} />`);
+    </script>
+  </body>
+</html>

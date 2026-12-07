@@ -77,7 +77,7 @@ export const verification = sqliteTable('verification', {
 
 // --- application tables -------------------------------------------------
 // Add your own tables here, then `npm run db:generate` to emit a migration.
-// Keep `schema.md` beside this file in step with every change.
+// Keep the Database tab of `documentation.html` in step with every change.
 
 /**
  * A user's preferences, one row per key. A key with no row means the default

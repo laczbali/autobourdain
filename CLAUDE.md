@@ -46,12 +46,13 @@ nothing.
 
 ## Todo list
 
-`README.md` carries the live backlog under `## Todo`, in three sections: Setup,
-Next up, Later. Keep it true:
+The live backlog is the **Planned** tab of `documentation.html`: the `PLANNED`
+block in its script, in two sections, Next up and Later. Keep it true:
 
 - **Delete** finished items. Do not leave them ticked off - git history is the
   record, and the list should only show what is still open.
-- **Add** items that surface during the work.
+- **Add** items that surface during the work. Tag each one with the nodes and
+  tables it touches (`arch:<id>`, `db:<table>`).
 - **Always say what you changed** in the list, in your reply. Never edit it
   silently.
 
@@ -74,13 +75,14 @@ Two deliberate exceptions:
 
 ## Layout
 
-| Path              | What                                                         |
-| ----------------- | ------------------------------------------------------------ |
-| `apps/mobile`     | Expo app (expo-router, NativeWind, TanStack Query)           |
-| `apps/api`        | Worker: Hono routes, better-auth, Drizzle schema, migrations |
-| `packages/shared` | Types shared by both sides                                   |
-| `wrangler.jsonc`  | The single Worker: static assets + API + D1 binding          |
-| `design`          | Wireframes and the `2e` hi-fi pass, from Claude Design       |
+| Path                 | What                                                         |
+| -------------------- | ------------------------------------------------------------ |
+| `apps/mobile`        | Expo app (expo-router, NativeWind, TanStack Query)           |
+| `apps/api`           | Worker: Hono routes, better-auth, Drizzle schema, migrations |
+| `packages/shared`    | Types shared by both sides                                   |
+| `wrangler.jsonc`     | The single Worker: static assets + API + D1 binding          |
+| `design`             | Wireframes and the `2e` hi-fi pass, from Claude Design       |
+| `documentation.html` | Contributor docs: architecture, schema and backlog           |
 
 npm workspaces. Install from the repo root, never from inside a workspace.
 
@@ -110,6 +112,24 @@ design, and copying them produces a screen that looks nothing like this app.
   a later decision calls for it - and say what you deviated from and why.
 - Where a frame and the code disagree, the code wins. Neither is ever
   re-exported to match it.
+
+### documentation.html
+
+It is read in a narrow editor pane, beside the code. Keep these when changing
+it:
+
+- **Clean lines.** No two lines share a vertical channel or end on the same
+  point - give each its own handle (`-a` / `-b`) and its own `step`. Boxes at the
+  same height line up so lines between them run straight, without a jog. Keep
+  crossings rare, and at right angles.
+- **The diagram gets the full width.** Details open in a drawer over its right
+  edge, never a fixed side panel.
+- **Colour by kind.** Each box and zone takes its colour from `KINDS`, so kinds
+  tell apart at a glance and stand off the background. A new kind gets a hue
+  there and a legend entry.
+- **No minimap.**
+- **Database tab:** SQL column names only, with no switch to Drizzle names.
+- **Planned tab:** one column.
 
 ## Commands
 
@@ -146,8 +166,10 @@ npm run db:migrate   # apply migrations to local D1
 - Schema changes: edit `apps/api/src/db/schema.ts`, then
   `npm run db:generate -w @autobourdain/api -- --name <what_changed>`. Never
   hand-edit files in `apps/api/migrations`.
-- `apps/api/src/db/schema.md` documents the schema, Mermaid diagram included.
-  Any change to `schema.ts` updates it in the same change.
+- `documentation.html` documents the architecture, the schema and the backlog.
+  A change to `schema.ts`, `wrangler.jsonc` (bindings, vars, secrets), the API
+  routes, an outside service or the deploy steps updates it in the same change.
+  Edit the CONTENT section of its script, not the rendering code.
 - better-auth field names are looked up by the _property_ name in the Drizzle
   schema, not the SQL column name. Don't rename those properties.
 - The auth instance is built per request (`createAuth(env, origin)`) because D1

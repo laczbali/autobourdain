@@ -10,7 +10,7 @@ import type { Href } from 'expo-router';
  * `name` is the router's handle for the tab and never reaches the screen;
  * `label` is what the rail says. The wireframes write the middle two as "My
  * kitchen" and "My recipes" - the shorter words are a deliberate choice, noted
- * in the README.
+ * in the backlog in documentation.html.
  *
  * `disabled` keeps a destination in the rail but not pressable, for the ones
  * with nothing behind them yet.
